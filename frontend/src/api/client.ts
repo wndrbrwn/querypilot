@@ -1,0 +1,54 @@
+import type { components } from "../types/api";
+
+type Schemas = components["schemas"];
+export type User = Schemas["UserResponse"];
+export type Workspace = Schemas["WorkspaceResponse"];
+export type Credentials = Schemas["RegisterRequest"];
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function toApiError(status: number, data: unknown): ApiError {
+  const err = (data as { error?: { code?: string; message?: string } } | null)?.error;
+  if (err?.code) return new ApiError(status, err.code, err.message ?? "요청에 실패했습니다.");
+  if (status === 422) return new ApiError(422, "VALIDATION_ERROR", "입력값을 확인해 주세요.");
+  return new ApiError(status, "UNKNOWN_ERROR", "요청에 실패했습니다.");
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/v1${path}`, {
+      method,
+      credentials: "include",
+      headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new ApiError(0, "NETWORK_ERROR", "서버에 연결할 수 없습니다.");
+  }
+  if (res.status === 204) return undefined as T;
+  const data: unknown = await res.json().catch(() => null);
+  if (!res.ok) throw toApiError(res.status, data);
+  return data as T;
+}
+
+export const api = {
+  register: (body: Credentials) => request<User>("POST", "/auth/register", body),
+  login: (body: Credentials) => request<User>("POST", "/auth/login", body),
+  logout: () => request<void>("POST", "/auth/logout"),
+  me: () => request<User>("GET", "/auth/me"),
+  listWorkspaces: () => request<Workspace[]>("GET", "/workspaces"),
+  createWorkspace: (name: string) => request<Workspace>("POST", "/workspaces", { name }),
+  renameWorkspace: (id: string, name: string) =>
+    request<Workspace>("PATCH", `/workspaces/${id}`, { name }),
+};
