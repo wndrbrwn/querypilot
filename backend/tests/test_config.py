@@ -3,10 +3,16 @@ from pydantic import ValidationError
 
 from app.core.config import Settings
 
+JWT = "k" * 32
+
 
 def _set_env(monkeypatch):
+    # conftest 가 전역으로 설정한 값을 제거해 기본값을 검증합니다.
+    for key in ("POSTGRES_HOST", "POSTGRES_PORT", "POSTGRES_APP_DB", "POSTGRES_ANALYTICS_DB", "APP_ENV"):
+        monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("POSTGRES_USER", "tester")
     monkeypatch.setenv("POSTGRES_PASSWORD", "p@ss/word:1")
+    monkeypatch.setenv("JWT_SECRET_KEY", JWT)
 
 
 def test_database_urls_are_separate(monkeypatch):
@@ -22,10 +28,32 @@ def test_password_is_not_exposed_in_repr(monkeypatch):
     settings = Settings()
     assert "p@ss/word:1" not in repr(settings)
     assert "p@ss/word:1" not in str(settings.app_database_url)  # 기본 출력은 마스킹됨
+    assert JWT not in repr(settings)
 
 
 def test_missing_password_raises(monkeypatch):
-    monkeypatch.setenv("POSTGRES_USER", "tester")
+    _set_env(monkeypatch)
     monkeypatch.delenv("POSTGRES_PASSWORD", raising=False)
     with pytest.raises(ValidationError):
         Settings()
+
+
+def test_missing_jwt_key_raises(monkeypatch):
+    _set_env(monkeypatch)
+    monkeypatch.delenv("JWT_SECRET_KEY", raising=False)
+    with pytest.raises(ValidationError):
+        Settings()
+
+
+def test_short_jwt_key_rejected(monkeypatch):
+    _set_env(monkeypatch)
+    monkeypatch.setenv("JWT_SECRET_KEY", "change-me-jwt")
+    with pytest.raises(ValidationError):
+        Settings()
+
+
+def test_cookie_secure_only_in_production(monkeypatch):
+    _set_env(monkeypatch)
+    assert Settings().cookie_secure is False
+    monkeypatch.setenv("APP_ENV", "production")
+    assert Settings().cookie_secure is True

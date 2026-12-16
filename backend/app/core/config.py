@@ -3,9 +3,11 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
+
+MIN_JWT_SECRET_LENGTH = 32
 
 
 class Settings(BaseSettings):
@@ -20,6 +22,31 @@ class Settings(BaseSettings):
     postgres_port: int = 5432
     postgres_app_db: str = "querypilot_app"
     postgres_analytics_db: str = "querypilot_analytics"
+
+    # 인증
+    jwt_secret_key: SecretStr
+    access_token_expire_minutes: int = 480
+    auth_cookie_name: str = "qp_access_token"
+    allowed_origins: list[str] = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
+    ]
+    login_max_attempts: int = 5
+    login_lockout_minutes: int = 15
+
+    @field_validator("jwt_secret_key")
+    @classmethod
+    def _check_jwt_secret(cls, v: SecretStr) -> SecretStr:
+        # placeholder(change-me-jwt 등) 같은 짧은 키를 차단합니다.
+        if len(v.get_secret_value()) < MIN_JWT_SECRET_LENGTH:
+            raise ValueError(f"JWT_SECRET_KEY must be at least {MIN_JWT_SECRET_LENGTH} characters")
+        return v
+
+    @property
+    def cookie_secure(self) -> bool:
+        return self.app_env == "production"
 
     def _database_url(self, database: str) -> URL:
         # URL.create 는 특수문자가 있는 비밀번호도 안전하게 처리합니다.
