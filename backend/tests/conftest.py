@@ -1,0 +1,90 @@
+"""테스트 설정. 반드시 앱 모듈을 import 하기 전에 환경변수를 덮어씁니다.
+
+실제 PostgreSQL의 별도 DB(querypilot_test)를 사용하며, 이름이 `_test` 로 끝나지 않으면 즉시 중단합니다.
+"""
+
+import os
+from pathlib import Path
+
+os.environ["APP_ENV"] = "test"
+os.environ["POSTGRES_APP_DB"] = "querypilot_test"
+os.environ["JWT_SECRET_KEY"] = "test-secret-key-" + "x" * 32
+
+import pytest  # noqa: E402
+from alembic import command  # noqa: E402
+from alembic.config import Config  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+from sqlalchemy import create_engine, text  # noqa: E402
+
+from app.core.config import get_settings  # noqa: E402
+from app.db.session import get_app_engine, get_session_factory  # noqa: E402
+from app.main import app  # noqa: E402
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+
+
+def _ensure_safe_test_db() -> str:
+    name = get_settings().postgres_app_db
+    if not name.endswith("_test"):
+        pytest.exit(f"안전장치: 테스트 DB 이름이 _test 로 끝나야 합니다 (현재: {name})", returncode=2)
+    return name
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _prepare_database():
+    name = _ensure_safe_test_db()
+    admin = create_engine(
+        get_settings().app_database_url.set(database="postgres"), isolation_level="AUTOCOMMIT"
+    )
+    with admin.connect() as conn:
+        exists = conn.scalar(text("SELECT 1 FROM pg_database WHERE datname = :n"), {"n": name})
+        if not exists:
+            conn.execute(text(f'CREATE DATABASE "{name}"'))
+    admin.dispose()
+
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
+    command.upgrade(cfg, "head")
+    yield
+    get_app_engine().dispose()
+
+
+@pytest.fixture(autouse=True)
+def _clean_tables(_prepare_database):
+    _ensure_safe_test_db()
+    with get_app_engine().begin() as conn:
+        conn.execute(text("TRUNCATE users, workspaces, workspace_members CASCADE"))
+
+
+@pytest.fixture
+def engine():
+    return get_app_engine()
+
+
+@pytest.fixture
+def db_session():
+    session = get_session_factory()()
+    try:
+        yield session
+    finally:
+        session.close()
+
+
+@pytest.fixture
+def client_factory():
+    """쿠키 저장소가 서로 독립된 클라이언트를 여러 개 만들 때 사용합니다."""
+    clients: list[TestClient] = []
+
+    def make() -> TestClient:
+        c = TestClient(app)
+        clients.append(c)
+        return c
+
+    yield make
+    for c in clients:
+        c.close()
+
+
+@pytest.fixture
+def client(client_factory):
+    return client_factory()
