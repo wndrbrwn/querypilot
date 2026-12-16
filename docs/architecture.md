@@ -1,0 +1,122 @@
+# QueryPilot Architecture
+
+> 상태: Phase 0 설계 확정본. 구현하면서 변경이 생기면 `docs/adr/`에 결정 기록을 남기고 이 문서를 갱신한다.
+
+## 1. 제품 정의
+
+자연어 질문을 받아 DB 스키마를 이해하고, 검증된 SQL을 읽기 전용으로 실행한 뒤, 표/차트/설명으로 돌려주는 AI 데이터 분석 플랫폼.
+핵심 가치는 "SQL을 몰라도 분석할 수 있고, 그 결과를 신뢰할 수 있다"이다.
+
+| 층 | 내용 | 우선순위 |
+|---|---|---|
+| 신뢰 코어 | SQL 안전성 검증, 읽기 전용 실행, 평가 데이터셋 | 최상 |
+| 분석 코어 | 스키마 이해, Text-to-SQL, LangGraph 워크플로, 시각화 | 상 |
+| 서비스 껍데기 | 인증, Workspace, 기록, 대시보드, 보고서 | 중 |
+
+MVP(Phase 1~4): 로그인 → 샘플/CSV/Excel 데이터 → 자연어 질문 → 검증된 SQL 실행 → 표/차트 + 설명.
+MVP 제외: 외부 PostgreSQL 연결, 세분화된 RBAC, 대시보드 공유, 비용 최적화.
+
+## 2. 시스템 구성
+
+```
+Frontend (React + TS)
+  │  REST (JSON), 진행 상황은 SSE
+FastAPI
+  api/ → services/ → repositories/
+           ├─ agents/ (LangGraph)  └─ tools/ (schema_search, sql_validator, sql_executor, chart_builder)
+           └─ llm/ (OpenAI 호환 Provider 어댑터)
+  │ app_user (읽기/쓰기)            │ query_reader (읽기 전용)
+App DB                            Analytics DB
+(사용자, Workspace, 기록)          (샘플 + 업로드 데이터, Workspace별 schema)
+```
+
+### 핵심 결정
+1. **App DB와 Analytics DB를 분리한다.** AI는 Analytics DB만 조회하며 App DB에는 접근할 수 없다. MVP는 PostgreSQL 인스턴스 하나에 논리 DB 두 개로 시작하고, 롤과 연결 문자열은 처음부터 분리한다.
+2. **업로드 데이터는 Workspace별 schema(`ws_<id>`)의 테이블로 적재한다.** 샘플 데이터와 업로드 데이터를 같은 방식(SQL)으로 조회하므로 Text-to-SQL 엔진이 하나로 유지된다.
+3. **LLM 호출은 `llm/` 어댑터만 거친다.** 모델명, base_url, API 키는 환경설정으로 교체한다.
+4. **Redis는 Phase 5~6, Langfuse는 Phase 6에 도입한다.** Phase 3부터 자체 `llm_calls` 테이블로 호출 기록을 먼저 남긴다.
+
+### 백엔드 계층 규칙
+- `api/`: HTTP 입출력만. 비즈니스 로직 금지
+- `services/`: 유스케이스 단위 로직
+- `repositories/`: DB 접근만. 모든 조회는 `workspace_id`로 필터링을 강제
+- `agents/`, `tools/`: 서비스 계층에서만 호출
+
+## 3. 데이터 모델 (App DB)
+
+| Phase | 테이블 |
+|---|---|
+| 1 | `users`, `workspaces`, `workspace_members(role: owner/editor/viewer)` |
+| 2 | `data_sources`, `source_tables`, `source_columns(null_ratio, distinct_count, is_sensitive ...)`, `uploads` |
+| 3 | `conversations`, `queries`, `query_executions`, `llm_calls`, `audit_logs` |
+| 4 | `agent_runs`, `agent_steps` |
+| 5 | `charts`, `dashboards`, `dashboard_items`, `reports`, `favorites` |
+| 6 | `eval_datasets`, `eval_cases`, `eval_runs`, `eval_results` |
+
+관계: `users ─< workspace_members >─ workspaces ─< data_sources ─< source_tables ─< source_columns`,
+`workspaces ─< conversations ─< queries ─< query_executions / llm_calls / agent_runs ─< agent_steps`
+
+## 4. AI Agent Workflow (LangGraph)
+
+```
+Question → 1.Intent Analysis ──(모호)──► Clarify (사용자에게 질문, 중단/재개)
+        → 2.Schema Retrieval → 3.Query Planning
+        → 4.SQL Generation → 5.SQL Validation → 6.SQL Execution
+             ▲   (검증 위반 / 실행 오류 시 최대 2회 재생성)  │
+             └──────────────────────────────────────────────┘
+        → 7.Result Analysis → 8.Visualization(ChartSpec 검증) → 9.Final Response
+```
+
+- 결정적 노드(Validation, Execution, Schema Retrieval 일부)는 LLM 없이 코드로 동작한다. 안전성 판단을 LLM에 맡기지 않는다.
+- SQL 수정은 최대 2회, 전체 단계 수에도 상한을 둔다. 초과하면 실패 사유를 설명하고 종료한다.
+- State는 하나의 Pydantic 모델: `question, intent, relevant_schema, plan, sql, validation_result, result_preview, retry_count, chart_spec, token_usage`
+- LLM에는 결과 전체가 아니라 요약과 상위 N행만 전달한다.
+- 모든 노드의 입출력과 소요 시간은 `agent_steps`에 기록한다.
+
+## 5. 디렉터리 구조
+
+```
+querypilot/
+├── backend/
+│   ├── app/ {api, core, db, models, schemas, repositories, services, llm, agents, tools, eval(Phase 6)} + main.py
+│   ├── alembic/
+│   ├── tests/
+│   └── requirements.txt
+├── frontend/ {src/{app, components, features, pages, hooks, api, types, styles}, package.json, vite.config.ts}
+├── infra/docker-compose.yml
+├── docs/ {architecture.md, security.md, api.md, adr/}
+├── .github/workflows/
+├── .env.example · .gitignore · README.md
+```
+
+## 6. 기술 스택과 도입 시점
+
+| 기술 | 도입 | 선택 이유 |
+|---|---|---|
+| FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic | Phase 1 | 타입 기반 검증, 자동 OpenAPI, AI 생태계와 직결 |
+| PostgreSQL | Phase 1 | 롤/schema/`statement_timeout` 제어가 강력, 앱 DB와 분석 DB를 한 엔진으로 통일 |
+| React, TypeScript, Vite, Tailwind, shadcn/ui, React Router, TanStack Query | Phase 1 | 취업 시장 표준, SSR이 필요 없는 대시보드형 앱에 적합 |
+| openapi-typescript | Phase 1 | 백엔드 스키마에서 프론트 타입 자동 생성 |
+| Pandas, openpyxl | Phase 2 | CSV/Excel 파싱과 타입 추론 |
+| SQLGlot, OpenAI SDK(어댑터) | Phase 3 | AST 기반 검증/재작성, OpenAI 호환 API로 공급자 교체 |
+| LangGraph | Phase 4 | 노드/분기/재시도 상한이 명시적인 통제 가능한 워크플로 |
+| Recharts, Playwright(핵심 2~3개) | Phase 5 | 선언형 차트, 핵심 시나리오 E2E |
+| Redis, Langfuse | Phase 5~6 | 레이트리밋/큐, LLM 추적 |
+| GitHub Actions, AWS | Phase 7 | CI/CD, ECS Fargate · RDS · S3 검토 |
+
+기술 버전은 Phase 1 시작 시점에 공식 호환성을 확인해 확정하고 잠금 파일에 기록한다.
+
+## 7. 개발 로드맵과 완료 기준
+
+| Phase | 내용 | 기간(주 10~15h) | 완료 기준 |
+|---|---|---|---|
+| 0 | 설계 | 완료 | 설계 승인, 문서화 |
+| 1 | 기본 서비스 | 1.5~2주 | `docker compose up` 전체 실행, 가입/로그인/Workspace, 타입 자동 생성, 기본 테스트 통과 |
+| 2 | 데이터 관리 | 2주 | 샘플 로드, CSV/Excel 업로드 적재, 컬럼 프로파일링, 미리보기, 악성 파일 거부 테스트 |
+| 3 | Text-to-SQL | 2~3주 | 질문→SQL→검증→실행→표시, 우회 SQL 테스트 100% 차단, 읽기 전용 롤 쓰기 실패 확인 |
+| 4 | AI Agent | 2~3주 | 전체 워크플로, 모호 질문 되묻기, SQL 자동 수정(최대 2회), 노드별 기록 |
+| 5 | 대시보드/분석 | 2~3주 | 차트 추천(스키마 검증), 인사이트, 기록/즐겨찾기, 내보내기, 보고서, E2E 2~3개 |
+| 6 | 평가/고도화 | 2주 | 평가 케이스 50개 이상, 모델 2종 이상 비교, Langfuse, 보안 테스트 |
+| 7 | 배포/포트폴리오 | 2주 | CI 통과, AWS 배포, README/다이어그램, 시연 영상, 면접 대비 문서 |
+
+샘플 데이터는 이커머스형(주문, 주문상세, 상품, 고객, 지역)으로 한다.
