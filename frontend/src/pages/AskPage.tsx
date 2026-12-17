@@ -70,6 +70,12 @@ export function AskPage() {
 
       {result && !result.clarification && (
         <section aria-label="분석 결과" className="space-y-4">
+          {result.insight && (
+            <div className="rounded-md border border-line bg-accent-soft p-3 text-sm">
+              <p className="mb-1 text-xs font-medium text-accent">인사이트</p>
+              {result.insight}
+            </div>
+          )}
           {result.explanation && <p className="text-fg-muted">{result.explanation}</p>}
           {result.sql && (
             <div>
@@ -82,7 +88,7 @@ export function AskPage() {
             </div>
           )}
           {result.attempts > 1 && (
-            <p className="text-xs text-warn">첫 SQL 이 실패해 AI 가 한 번 자동 수정했습니다.</p>
+            <p className="text-xs text-warn">첫 SQL 이 실패해 AI 가 {result.attempts - 1}회 자동 수정했습니다.</p>
           )}
           <ResultTable columns={result.columns} rows={result.rows} />
           <p className="text-xs text-fg-subtle">

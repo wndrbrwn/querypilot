@@ -40,4 +40,7 @@ def ask(
         run_id=str(o.run_id) if o else None,
         duration_ms=o.duration_ms if o else None,
         attempts=a.attempts,
+        intent=a.intent,
+        insight=a.insight,
+        agent_run_id=str(a.agent_run_id),
     )

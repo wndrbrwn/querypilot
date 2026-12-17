@@ -49,7 +49,7 @@ App DB                            Analytics DB
 | 1 | `users`, `workspaces`, `workspace_members(role: owner/editor/viewer)` |
 | 2 | `data_sources`, `source_tables`, `source_columns(null_ratio, distinct_count, is_sensitive ...)`, `uploads` |
 | 3 | `query_runs`(실행·감사 기록, 구현됨), `conversations`, `queries`, `llm_calls` |
-| 4 | `agent_runs`, `agent_steps` |
+| 4 | `agent_runs`, `agent_steps` (구현됨, 0006) |
 | 5 | `charts`, `dashboards`, `dashboard_items`, `reports`, `favorites` |
 | 6 | `eval_datasets`, `eval_cases`, `eval_runs`, `eval_results` |
 
