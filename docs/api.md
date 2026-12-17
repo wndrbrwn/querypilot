@@ -1,6 +1,6 @@
 # API (v1)
 
-오류 형식: `{"error": {"code": "...", "message": "..."}}` (422는 FastAPI 기본 형식)
+오류 형식: `{"error": {"code": "...", "message": "..."}}` (422 검증 오류는 FastAPI 기본 형식)
 
 | Method | Path | 설명 | 성공 | 주요 오류 |
 |---|---|---|---|---|
@@ -13,7 +13,12 @@
 | GET | /api/v1/workspaces/{id} | 상세 | 200 | 401, 404 WORKSPACE_NOT_FOUND |
 | PATCH | /api/v1/workspaces/{id} | 이름 변경(owner만) | 200 | 403 FORBIDDEN, 404 |
 | POST | /api/v1/workspaces/{id}/data-sources/sample | 샘플 이커머스 데이터 적재 + 프로파일링 (owner/editor) | 201 | 403, 404, 409 SAMPLE_ALREADY_LOADED |
+| POST | /api/v1/workspaces/{id}/data-sources/upload?filename=… | CSV/XLSX 업로드. **본문 = 파일 바이트**(multipart 아님), owner/editor | 201 | 403, 404, 413 FILE_TOO_LARGE, 415 UNSUPPORTED_FILE_TYPE / FILE_CONTENT_MISMATCH / MACRO_FILE_NOT_ALLOWED, 422 EMPTY_FILE / PARSE_ERROR / TOO_MANY_ROWS / TOO_MANY_COLUMNS / TOO_MANY_CELLS / TOO_MANY_SHEETS / INVALID_ENCODING / LOAD_FAILED, 409 TABLE_LIMIT_REACHED / UPLOAD_CONFLICT |
 | GET | /api/v1/workspaces/{id}/data-sources | 데이터 소스 + 테이블 + 컬럼 통계 | 200 | 404 |
+| DELETE | /api/v1/workspaces/{id}/data-sources/{source_id} | 데이터 소스와 분석 DB 테이블 삭제 (owner/editor) | 204 | 403, 404 DATA_SOURCE_NOT_FOUND |
 | GET | /api/v1/workspaces/{id}/tables/{table_id}/preview?limit=20 | 미리보기 (limit 1~100) | 200 | 404 TABLE_NOT_FOUND, 422 |
 
 모든 변경 요청: 허용되지 않은 `Origin` 헤더 → 403 CSRF_ORIGIN_DENIED
+
+## 업로드 제한
+파일 10MB(`MAX_UPLOAD_BYTES`), 행 50,000, 컬럼 60, 전체 셀 1,000,000, 시트 10, Workspace당 테이블 50.
