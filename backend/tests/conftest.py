@@ -1,13 +1,16 @@
 """테스트 설정. 반드시 앱 모듈을 import 하기 전에 환경변수를 덮어씁니다.
 
-실제 PostgreSQL의 별도 DB(querypilot_test)를 사용하며, 이름이 `_test` 로 끝나지 않으면 즉시 중단합니다.
+실제 PostgreSQL의 별도 DB(querypilot_test, querypilot_analytics_test)를 사용하며,
+이름이 `_test` 로 끝나지 않으면 즉시 중단합니다.
 """
 
 import os
+import re
 from pathlib import Path
 
 os.environ["APP_ENV"] = "test"
 os.environ["POSTGRES_APP_DB"] = "querypilot_test"
+os.environ["POSTGRES_ANALYTICS_DB"] = "querypilot_analytics_test"
 os.environ["JWT_SECRET_KEY"] = "test-secret-key-" + "x" * 32
 
 import pytest  # noqa: E402
@@ -17,29 +20,32 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import create_engine, text  # noqa: E402
 
 from app.core.config import get_settings  # noqa: E402
-from app.db.session import get_app_engine, get_session_factory  # noqa: E402
+from app.db.session import get_analytics_engine, get_app_engine, get_session_factory  # noqa: E402
 from app.main import app  # noqa: E402
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
+WS_SCHEMA_RE = re.compile(r"ws_[0-9a-f]{32}")
 
 
-def _ensure_safe_test_db() -> str:
-    name = get_settings().postgres_app_db
-    if not name.endswith("_test"):
-        pytest.exit(f"안전장치: 테스트 DB 이름이 _test 로 끝나야 합니다 (현재: {name})", returncode=2)
-    return name
+def _ensure_safe_test_dbs() -> tuple[str, str]:
+    s = get_settings()
+    for name in (s.postgres_app_db, s.postgres_analytics_db):
+        if not name.endswith("_test"):
+            pytest.exit(f"안전장치: 테스트 DB 이름이 _test 로 끝나야 합니다 (현재: {name})", returncode=2)
+    return s.postgres_app_db, s.postgres_analytics_db
 
 
 @pytest.fixture(scope="session", autouse=True)
 def _prepare_database():
-    name = _ensure_safe_test_db()
+    names = _ensure_safe_test_dbs()
     admin = create_engine(
         get_settings().app_database_url.set(database="postgres"), isolation_level="AUTOCOMMIT"
     )
     with admin.connect() as conn:
-        exists = conn.scalar(text("SELECT 1 FROM pg_database WHERE datname = :n"), {"n": name})
-        if not exists:
-            conn.execute(text(f'CREATE DATABASE "{name}"'))
+        for name in names:
+            exists = conn.scalar(text("SELECT 1 FROM pg_database WHERE datname = :n"), {"n": name})
+            if not exists:
+                conn.execute(text(f'CREATE DATABASE "{name}"'))
     admin.dispose()
 
     cfg = Config(str(BACKEND_DIR / "alembic.ini"))
@@ -47,18 +53,39 @@ def _prepare_database():
     command.upgrade(cfg, "head")
     yield
     get_app_engine().dispose()
+    get_analytics_engine().dispose()
+
+
+def _drop_workspace_schemas() -> None:
+    with get_analytics_engine().begin() as conn:
+        for (schema,) in conn.execute(text("SELECT nspname FROM pg_namespace")).all():
+            if WS_SCHEMA_RE.fullmatch(schema):
+                conn.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
 
 
 @pytest.fixture(autouse=True)
-def _clean_tables(_prepare_database):
-    _ensure_safe_test_db()
+def _clean_databases(_prepare_database):
+    _ensure_safe_test_dbs()
     with get_app_engine().begin() as conn:
-        conn.execute(text("TRUNCATE users, workspaces, workspace_members CASCADE"))
+        conn.execute(
+            text(
+                "TRUNCATE users, workspaces, workspace_members, "
+                "data_sources, source_tables, source_columns CASCADE"
+            )
+        )
+    _drop_workspace_schemas()
+    yield
+    _drop_workspace_schemas()
 
 
 @pytest.fixture
 def engine():
     return get_app_engine()
+
+
+@pytest.fixture
+def analytics_engine():
+    return get_analytics_engine()
 
 
 @pytest.fixture

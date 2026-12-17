@@ -1,17 +1,19 @@
 from typing import Annotated
 
 from fastapi import Depends, Request
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.core.errors import AppError
 from app.core.security import decode_access_token
-from app.db.session import get_db
+from app.db.session import get_analytics_engine, get_db
 from app.models.user import User
 from app.repositories import user_repository
 
 DbSession = Annotated[Session, Depends(get_db)]
 AppSettings = Annotated[Settings, Depends(get_settings)]
+AnalyticsEngine = Annotated[Engine, Depends(get_analytics_engine)]
 
 
 def get_current_user(request: Request, db: DbSession, settings: AppSettings) -> User:
