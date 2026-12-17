@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    JSON,
     BigInteger,
     Boolean,
     CheckConstraint,
@@ -74,5 +75,7 @@ class SourceColumn(Base):
     null_ratio: Mapped[float] = mapped_column(Float)
     distinct_count: Mapped[int] = mapped_column(BigInteger)
     is_sensitive: Mapped[bool] = mapped_column(Boolean, server_default=false())
+    # 저카디널리티·비민감 텍스트 컬럼의 고유값(프롬프트용, ADR 0013). None = 아직 계산 안 함, [] = 대상 아님/부적합
+    value_samples: Mapped[list[str] | None] = mapped_column(JSON)
 
     table: Mapped[SourceTable] = relationship(back_populates="columns")

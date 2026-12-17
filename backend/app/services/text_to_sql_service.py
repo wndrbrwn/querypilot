@@ -29,7 +29,7 @@ from app.models.agent_run import (
 )
 from app.models.llm_call import LLMCall
 from app.models.user import User
-from app.services import query_service, workspace_service
+from app.services import query_service, value_samples, workspace_service
 from app.services.data_service import require_writer
 from app.services.schema_context import build_schema_context, sensitive_columns
 
@@ -75,7 +75,9 @@ def answer_question(
     ws, role = workspace_service.get_workspace(db, user, workspace_id)  # 비멤버는 404
     require_writer(role)  # LLM 비용이 드는 기능이므로 owner/editor 만
     check_daily_token_budget(db, user)
+    value_samples.ensure_value_samples(db, reader, ws.id)
     schema_ctx = build_schema_context(db, ws.id)
+    intent_ctx = build_schema_context(db, ws.id, with_values=False)  # 값 목록은 의도 분류를 흐트러뜨림(ADR 0013)
     if schema_ctx is None:
         raise AppError(409, "NO_DATA_SOURCE", "먼저 데이터 소스를 추가해 주세요.")
 
@@ -85,7 +87,8 @@ def answer_question(
     started = time.perf_counter()
     ctx = AgentContext(
         db=db, reader=reader, provider=provider, user=user, ws_id=ws.id, run_id=run.id,
-        question=question, schema_ctx=schema_ctx, sensitive_columns=sensitive_columns(db, ws.id),
+        question=question, schema_ctx=schema_ctx, intent_schema_ctx=intent_ctx,
+        sensitive_columns=sensitive_columns(db, ws.id),
     )  # fmt: skip
 
     def finish(status: str, error_code: str | None = None, state: dict | None = None) -> None:
