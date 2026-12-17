@@ -32,3 +32,6 @@ uploads/
 # Playwright
 frontend/test-results/
 frontend/playwright-report/
+
+# --- 평가 리포트 (필요한 것만 docs/eval 로 복사해 커밋) ---
+backend/eval_reports/

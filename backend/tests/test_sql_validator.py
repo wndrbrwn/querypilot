@@ -313,3 +313,10 @@ def test_error_messages_do_not_leak_internals():
         with pytest.raises(SqlValidationError) as info:
             validate_sql(sql, POLICY, MAX_ROWS)
         assert "Traceback" not in info.value.message and "sqlglot" not in info.value.message.lower()
+
+
+def test_boolean_connectors_are_operators_not_functions():
+    # 회귀: sqlglot 이 And/Or 를 Func 로 분류해 `WHERE a AND b` 가 FUNCTION_NOT_ALLOWED 로 거부됐다 (평가 하네스가 발견)
+    r = ok("SELECT id FROM orders WHERE status = 'a' AND amount > 1 OR customer_id = 2")
+    assert "AND" in r.sql and "OR" in r.sql
+    assert "and" not in r.functions and "or" not in r.functions

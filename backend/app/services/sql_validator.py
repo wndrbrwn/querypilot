@@ -193,6 +193,8 @@ def _check_tables(tree: exp.Expression, policy: SchemaPolicy) -> list[exp.Table]
 def _check_functions(tree: exp.Expression) -> list[str]:
     names: set[str] = set()
     for node in tree.find_all(exp.Func):
+        if isinstance(node, exp.Connector):  # AND/OR 는 sqlglot 30 에서 Func 의 하위 타입이지만 연산자다 (함수 아님)
+            continue
         name = _function_name(node)
         if name not in ALLOWED_FUNCTIONS:
             raise _fail(FUNCTION_NOT_ALLOWED, f"허용되지 않은 함수입니다: {name}")
