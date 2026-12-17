@@ -91,6 +91,8 @@ def test_intent_clarify_stops_before_sql(client, ws, use_provider, db_session):
     assert steps(db_session) == [("intent", "success")]
     assert db_session.scalar(select(AgentRun)).status == "clarification"
     assert db_session.scalar(select(func.count()).select_from(QueryRun)) == 0
+    # 오분류 원인 분석용으로 되묻기 문구가 단계 요약에 남는다
+    assert db_session.scalar(select(AgentStep.summary)) == "intent=clarify: 어느 기간인가요?"
 
 
 def test_generate_can_still_ask_clarification(client, ws, use_provider, db_session):
