@@ -22,6 +22,7 @@
 모든 변경 요청: 허용되지 않은 `Origin` 헤더 → 403 CSRF_ORIGIN_DENIED
 
 레이트리밋(Redis): 초과 시 429 `RATE_LIMITED` + `Retry-After` 헤더. 가입·로그인은 IP 당, `POST .../query`·`.../upload` 는 사용자 당 (한도는 ADR 0010).
+일일 토큰 상한: `POST .../query` 는 사용자당 UTC 하루 `LLM_DAILY_TOKEN_LIMIT`(기본 300000, 0=무제한) 초과 시 429 `DAILY_TOKEN_LIMIT` (ADR 0012).
 
 ## 업로드 제한
 파일 10MB(`MAX_UPLOAD_BYTES`), 행 50,000, 컬럼 60, 전체 셀 1,000,000, 시트 10, Workspace당 테이블 50.

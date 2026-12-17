@@ -2,9 +2,11 @@
 
 import time
 import uuid
+from datetime import datetime, timezone
 from dataclasses import dataclass
 
 from langgraph.errors import GraphRecursionError
+from sqlalchemy import func, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
@@ -13,8 +15,10 @@ from app.agents.text_to_sql_graph import (
     SQL_PROMPT,
     AgentContext,
     build_graph,
+    question_message,
 )
 from app.core.errors import AppError
+from app.core.config import get_settings
 from app.llm.base import LLMMessage, LLMProvider
 from app.models.agent_run import (
     RUN_CLARIFICATION,
@@ -23,6 +27,7 @@ from app.models.agent_run import (
     RUN_SUCCESS,
     AgentRun,
 )
+from app.models.llm_call import LLMCall
 from app.models.user import User
 from app.services import query_service, workspace_service
 from app.services.data_service import require_writer
@@ -42,6 +47,23 @@ class Answer:
     agent_run_id: uuid.UUID
 
 
+def check_daily_token_budget(db: Session, user: User) -> None:
+    """사용자당 UTC 하루 토큰 상한. 호출 전에 검사하는 소프트 캡이라 마지막 1건은 상한을 넘을 수 있다."""
+    limit = get_settings().llm_daily_token_limit
+    if limit <= 0:
+        return
+    day_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    used = db.scalar(
+        select(func.coalesce(func.sum(LLMCall.input_tokens + LLMCall.output_tokens), 0)).where(
+            LLMCall.user_id == user.id, LLMCall.created_at >= day_start
+        )
+    )
+    if int(used or 0) >= limit:
+        raise AppError(
+            429, "DAILY_TOKEN_LIMIT", "오늘의 AI 사용 한도를 모두 사용했습니다. 내일 다시 시도해 주세요."
+        )
+
+
 def answer_question(
     db: Session,
     reader: Engine,
@@ -52,6 +74,7 @@ def answer_question(
 ) -> Answer:
     ws, role = workspace_service.get_workspace(db, user, workspace_id)  # 비멤버는 404
     require_writer(role)  # LLM 비용이 드는 기능이므로 owner/editor 만
+    check_daily_token_budget(db, user)
     schema_ctx = build_schema_context(db, ws.id)
     if schema_ctx is None:
         raise AppError(409, "NO_DATA_SOURCE", "먼저 데이터 소스를 추가해 주세요.")
@@ -81,7 +104,7 @@ def answer_question(
     initial = {
         "messages": [
             LLMMessage("system", SQL_PROMPT + schema_ctx),
-            LLMMessage("user", f"<question>\n{question}\n</question>"),
+            question_message(question),
         ],
         "attempt": 0,
     }

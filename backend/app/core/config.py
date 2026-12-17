@@ -66,6 +66,7 @@ class Settings(BaseSettings):
     llm_input_price_per_1m: float = 0.0
     llm_output_price_per_1m: float = 0.0
     question_max_chars: int = 500
+    llm_daily_token_limit: int = 300_000  # 사용자당 UTC 하루 입력+출력 토큰 상한 (0 = 무제한). 소프트 캡
 
     @field_validator("llm_api_key", "llm_base_url", "redis_password", mode="before")
     @classmethod
