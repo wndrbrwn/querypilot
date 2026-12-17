@@ -15,6 +15,7 @@ from app.agents.text_to_sql_graph import (
     SQL_PROMPT,
     AgentContext,
     build_graph,
+    date_context,
     question_message,
 )
 from app.core.config import get_settings
@@ -106,7 +107,7 @@ def answer_question(
 
     initial = {
         "messages": [
-            LLMMessage("system", SQL_PROMPT + schema_ctx),
+            LLMMessage("system", SQL_PROMPT + date_context() + schema_ctx),
             question_message(question),
         ],
         "attempt": 0,

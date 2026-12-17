@@ -2,10 +2,12 @@
 
 import json
 import uuid
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import func, select
 
+from app.agents.text_to_sql_graph import date_context
 from app.llm import get_llm_provider
 from app.llm.base import LLMError
 from app.llm.fake import RoutedFakeProvider
@@ -279,3 +281,18 @@ def test_cannot_query_another_workspace_data(client, ws, use_provider, client_fa
     evil = f'SELECT * FROM "{schema2}"."orders"'
     use_provider(reply(evil), reply(evil), reply(evil))
     assert ask(client, ws).status_code == 422
+
+
+def test_prompts_include_today_date(client, ws, use_provider):
+    # 모델이 학습 시점 이후 연도를 미래로 오해해 되묻지 않도록 의도·SQL 프롬프트 모두에 기준일을 넣는다
+    p = use_provider(reply("SELECT 1 AS x"))
+    assert ask(client, ws).status_code == 200
+    today = datetime.now(UTC).date().isoformat()
+    systems = [c[0].content for c in p.calls if c[0].role == "system"]
+    intent_sys = next(s for s in systems if s.startswith("You are an intent classifier"))
+    sql_sys = next(s for s in systems if s.startswith("You are a PostgreSQL"))
+    assert f"Today's date is {today}" in intent_sys and f"Today's date is {today}" in sql_sys
+
+
+def test_date_context_uses_given_date():
+    assert "Today's date is 2026-03-05 (UTC)" in date_context(datetime(2026, 3, 5, 23, 59, tzinfo=UTC))
