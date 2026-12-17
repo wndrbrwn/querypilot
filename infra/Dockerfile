@@ -22,7 +22,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH=/venv/bin:$PATH \
     APP_ENV=production \
-    STATIC_DIR=/app/static
+    STATIC_DIR=/app/static \
+    FORWARDED_ALLOW_IPS=127.0.0.1
 RUN useradd --create-home --uid 10001 appuser
 WORKDIR /app
 COPY --from=deps /venv /venv
@@ -33,4 +34,7 @@ COPY --from=frontend /src/dist ./static
 USER appuser
 EXPOSE 8000
 # 마이그레이션은 기동 시 자동 실행하지 않는다(여러 태스크 동시 기동 시 경합). 배포 단계에서 1회: alembic upgrade head
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-server-header"]
+# X-Forwarded-For 는 FORWARDED_ALLOW_IPS(쉼표 구분 IP/CIDR)에 있는 프록시가 보낸 것만 믿는다(ADR 0015).
+# 기본값 127.0.0.1 = 아무 프록시도 믿지 않음 → 클라이언트가 헤더를 위조해 레이트리밋을 우회할 수 없다.
+# AWS ALB 뒤에서는 VPC CIDR(예: 10.0.0.0/16)로 설정해야 실제 사용자 IP 로 레이트리밋이 걸린다.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-server-header", "--proxy-headers"]
