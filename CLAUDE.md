@@ -523,7 +523,7 @@ querypilot/
 3. **Alembic `path_separator` 경고**: `alembic.ini`에 `path_separator = os` 추가로 해소 가능. 미처리.
 4. **`requirements.lock.txt` / `package-lock.json`과 Dockerfile의 lock 기반 전환** 시점 (지침 3장: 버전은 잠금 파일에 기록).
 5. **GitHub 커밋 이메일 공개 문제**: noreply 주소 사용 권장. 사용자가 설정했는지 미확인.
-6. **분석 DB 계정**: 현재 임시로 앱 DB와 같은 계정을 쓴다. **Phase 3에서 읽기 전용 롤(예: `query_reader`)로 교체해야 한다** (확정된 계획이지만 아직 미구현).
+6. ~~분석 DB 계정~~: 배치 F 에서 `query_reader` 롤로 해결(AI SQL 전용 엔진). 적재·삭제·미리보기는 여전히 소유자 엔진. 남은 한계(Workspace 격리가 검증기 의존, 민감 컬럼 미차단)는 ADR 0005.
 7. **서버 측 세션 무효화** (Phase 5), **본격 레이트리밋(Redis)** (Phase 5~6), **운영 설정(`/docs` 비활성화 등)** (Phase 7).
 8. **LLM 실제 호출 테스트의 비용 처리**: 테스트는 기본적으로 Fake/mock Provider를 쓰고, 실제 OpenAI 호출은 별도 수동 스모크로만 한다는 방침을 제안한다. 사용자 확인 필요.
 9. **민감 컬럼 값을 LLM에 보낼지** 정책 (기본 제안: 샘플 값은 비민감 컬럼만, 민감 컬럼은 이름·타입만).
@@ -546,7 +546,7 @@ querypilot/
 | **D** | Phase 2 전반: 샘플 데이터, 프로파일링, 스키마 탐색, 미리보기 API·화면, 마이그레이션 0002, ADR 0003 | **검증됨** (pytest 111개 통과, 샘플 불러오기 수동 확인) |
 | **E** | Phase 2 후반: CSV/Excel 업로드·검증·타입 추론·삭제, 마이그레이션 0003, ADR 0004 | **검증됨** (CSV 선행 0 보존, XLSX 중복 테이블명 처리, 삭제 시 분석 테이블 제거 확인) |
 | **Phase 2 마무리** | `requirements.lock.txt` 갱신, `docs/architecture.md` Phase 2 반영 | **완료·푸시됨** |
-| **F** | SQL 안전성·실행 엔진 (`query_reader` 롤, SQLGlot 검증기, 실행기, `query_runs`, ADR 0005) | **설계안 제시, 사용자 승인 대기.** 미결: 함수 정책(차단 목록 vs 화이트리스트) 선택, `sqlglot` 추가 승인. 코드는 아직 없음 |
+| **F** | SQL 안전성·실행 엔진 (`query_reader` 롤, SQLGlot 검증기, 실행기, `query_runs`, ADR 0005) | **구현·검증됨** (pytest 281개 통과, 2026-12-17). 사용자가 "추천대로"로 승인 → 함수 정책은 **화이트리스트**, `sqlglot` 추가. HTTP API 는 배치 G. 결정·한계는 ADR 0005 |
 
 > 2026-12-17 기준 B~E와 Phase 2 마무리는 모두 커밋·푸시됐다. 위 표의 "검증됨"은 실제 실행 결과다.
 > 설계안 요지: 롤은 앱 기동 시 멱등 코드로 생성(`ALTER DEFAULT PRIVILEGES`), AI SQL은 reader 엔진으로만 실행, 검증기는 파싱→단일 문장→SELECT만→테이블·컬럼 허용 목록→위험 함수→LIMIT 재작성, 기본값은 행 1,000·실행 10초·연결 10. 이번 배치는 내부 서비스 함수까지만 만들고 HTTP API는 배치 G에서 붙인다.
@@ -614,7 +614,7 @@ querypilot/
 
 ### 4-4. 문서 규칙
 
-- **ADR**: `docs/adr/NNNN-kebab-title.md`, 번호 순차 증가(현재 0001~0004 → 다음은 **0005**). 구성은 `결정` / `한계`(필요 시 `결과`). 보안·아키텍처에 영향을 주는 결정은 구현과 **같은 커밋**에 ADR을 남긴다.
+- **ADR**: `docs/adr/NNNN-kebab-title.md`, 번호 순차 증가(현재 0001~0005 → 다음은 **0006**). 구성은 `결정` / `한계`(필요 시 `결과`). 보안·아키텍처에 영향을 주는 결정은 구현과 **같은 커밋**에 ADR을 남긴다.
 - **API 변경**은 같은 커밋에서 `docs/api.md`(메서드, 경로, 설명, 성공 코드, 주요 오류 코드)를 갱신한다.
 - 구조 변경은 `docs/architecture.md`, 보안 정책 변경은 `docs/security.md`에 반영한다.
 - 한계/미완료는 숨기지 않고 ADR의 `한계`나 보고의 "남은 문제"에 적는다.
@@ -664,6 +664,7 @@ querypilot/
 2. **배치 B~E가 저장소에 반영(커밋·푸시)됐는지 먼저 확인**한다. 배치 C·D·E는 파일을 받았어도 풀지 않았거나 일부만 덮어썼을 수 있다. 적용 순서는 D → E. 배치 C가 없다면 프론트 화면이 없는 상태다.
 3. **`.env`가 커밋되지 않았는지** 확인한다 (`git status`, `git ls-files | grep -n '^\.env$'`가 비어야 함). OpenAI 키는 `.env`에만 둔다.
 4. `.env`에 `JWT_SECRET_KEY`(32자 이상)가 있어야 서버가 뜬다. 없으면: `printf '\nJWT_SECRET_KEY=%s\n' "$(openssl rand -hex 32)" >> .env`
+   - 배치 F 부터 **`QUERY_READER_PASSWORD`(16자 이상, `change-me*` 불가)도 필수**다. 없으면 서버·compose 가 뜨지 않는다. 생성: `printf '\nQUERY_READER_PASSWORD=%s\n' "$(openssl rand -hex 24)" >> .env` (PowerShell: `-join ((1..24)|%{'{0:x2}' -f (Get-Random -Max 256)})`). 다른 컴퓨터에서도 `.env` 에 추가해야 한다.
 5. **Docker Desktop이 켜져 있어야** 테스트(실제 PostgreSQL)가 돈다. Claude Code가 `docker compose`를 실행할 권한을 허용해야 한다.
 6. 배치 D·E에서 **pandas / openpyxl / defusedxml이 추가**됐다. backend 이미지를 `--build`로 다시 만들어야 한다.
 7. **GitHub 커밋 이메일**: 공개 이메일 노출을 막으려면 GitHub noreply 주소로 `git config user.email`을 설정한다(미확인 항목).

@@ -52,6 +52,31 @@ def test_short_jwt_key_rejected(monkeypatch):
         Settings()
 
 
+def test_reader_url_uses_reader_role_on_analytics_db(monkeypatch):
+    _set_env(monkeypatch)
+    monkeypatch.setenv("QUERY_READER_USER", "query_reader")
+    monkeypatch.setenv("QUERY_READER_PASSWORD", "r" * 20)
+    url = Settings().reader_database_url
+    assert url.username == "query_reader"
+    assert url.database == "querypilot_analytics"
+    assert "r" * 20 not in str(url)  # 기본 출력은 비밀번호를 마스킹
+
+
+@pytest.mark.parametrize("value", ["short", "change-me-reader-password"])
+def test_weak_or_placeholder_reader_password_rejected(monkeypatch, value):
+    _set_env(monkeypatch)
+    monkeypatch.setenv("QUERY_READER_PASSWORD", value)
+    with pytest.raises(ValidationError):
+        Settings()
+
+
+def test_missing_reader_password_raises(monkeypatch):
+    _set_env(monkeypatch)
+    monkeypatch.delenv("QUERY_READER_PASSWORD", raising=False)
+    with pytest.raises(ValidationError):
+        Settings()
+
+
 def test_cookie_secure_only_in_production(monkeypatch):
     _set_env(monkeypatch)
     assert Settings().cookie_secure is False

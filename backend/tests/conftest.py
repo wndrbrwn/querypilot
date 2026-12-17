@@ -12,6 +12,9 @@ os.environ["APP_ENV"] = "test"
 os.environ["POSTGRES_APP_DB"] = "querypilot_test"
 os.environ["POSTGRES_ANALYTICS_DB"] = "querypilot_analytics_test"
 os.environ["JWT_SECRET_KEY"] = "test-secret-key-" + "x" * 32
+# 같은 클러스터의 개발 서버 query_reader 와 비밀번호가 충돌하지 않도록 롤 이름을 분리합니다.
+os.environ["QUERY_READER_USER"] = "query_reader_test"
+os.environ["QUERY_READER_PASSWORD"] = "test-reader-password-" + "y" * 16
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402
@@ -20,7 +23,13 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import create_engine, text  # noqa: E402
 
 from app.core.config import get_settings  # noqa: E402
-from app.db.session import get_analytics_engine, get_app_engine, get_session_factory  # noqa: E402
+from app.db.reader_role import ensure_query_reader  # noqa: E402
+from app.db.session import (  # noqa: E402
+    get_analytics_engine,
+    get_app_engine,
+    get_reader_engine,
+    get_session_factory,
+)
 from app.main import app  # noqa: E402
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -51,9 +60,11 @@ def _prepare_database():
     cfg = Config(str(BACKEND_DIR / "alembic.ini"))
     cfg.set_main_option("script_location", str(BACKEND_DIR / "alembic"))
     command.upgrade(cfg, "head")
+    ensure_query_reader(get_analytics_engine(), get_settings())
     yield
     get_app_engine().dispose()
     get_analytics_engine().dispose()
+    get_reader_engine().dispose()
 
 
 def _drop_workspace_schemas() -> None:
@@ -70,7 +81,7 @@ def _clean_databases(_prepare_database):
         conn.execute(
             text(
                 "TRUNCATE users, workspaces, workspace_members, "
-                "data_sources, source_tables, source_columns, uploads CASCADE"
+                "data_sources, source_tables, source_columns, uploads, query_runs CASCADE"
             )
         )
     _drop_workspace_schemas()
@@ -86,6 +97,11 @@ def engine():
 @pytest.fixture
 def analytics_engine():
     return get_analytics_engine()
+
+
+@pytest.fixture
+def reader_engine():
+    return get_reader_engine()
 
 
 @pytest.fixture

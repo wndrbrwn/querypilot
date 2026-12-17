@@ -1,0 +1,132 @@
+"""SQL 실행 서비스: 멤버십 확인 → 검증 → 실행 → 기록.
+
+HTTP API 는 아직 없습니다 (배치 G 의 Text-to-SQL 서비스가 이 함수를 호출합니다).
+거부·실패·타임아웃도 모두 query_runs 에 남깁니다.
+"""
+
+import time
+import uuid
+from dataclasses import dataclass
+from typing import Any
+
+from sqlalchemy.engine import Engine
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.errors import AppError
+from app.models.query_run import (
+    STATUS_ERROR,
+    STATUS_REJECTED,
+    STATUS_SUCCESS,
+    STATUS_TIMEOUT,
+    QueryRun,
+)
+from app.models.user import User
+from app.repositories import data_repository
+from app.services import sql_executor, workspace_service
+from app.services.data_service import schema_name_for
+from app.services.sql_validator import (
+    SchemaPolicy,
+    SqlValidationError,
+    ValidatedSql,
+    validate_sql,
+)
+
+
+@dataclass(frozen=True)
+class QueryOutcome:
+    run_id: uuid.UUID
+    columns: list[str]
+    rows: list[list[Any]]
+    truncated: bool
+    executed_sql: str
+    duration_ms: int
+
+
+def build_policy(db: Session, workspace_id: uuid.UUID) -> SchemaPolicy:
+    """Workspace 에 등록된 데이터 소스의 테이블·컬럼만 허용 목록이 됩니다."""
+    tables: dict[str, dict[str, str]] = {}
+    for source in data_repository.list_sources(db, workspace_id):
+        for table in source.tables:
+            tables[table.physical_name] = {c.name: c.data_type for c in table.columns}
+    return SchemaPolicy(schema=schema_name_for(workspace_id), tables=tables)
+
+
+def _record(
+    db: Session,
+    *,
+    workspace_id: uuid.UUID,
+    user_id: uuid.UUID,
+    question: str | None,
+    submitted_sql: str,
+    status: str,
+    started: float,
+    validated: ValidatedSql | None = None,
+    error_code: str | None = None,
+    error_message: str | None = None,
+    row_count: int | None = None,
+    truncated: bool = False,
+) -> QueryRun:
+    run = QueryRun(
+        workspace_id=workspace_id,
+        user_id=user_id,
+        question=question,
+        submitted_sql=submitted_sql,
+        executed_sql=validated.sql if validated else None,
+        status=status,
+        error_code=error_code,
+        error_message=(error_message or "")[:300] or None,
+        row_count=row_count,
+        truncated=truncated,
+        duration_ms=int((time.perf_counter() - started) * 1000),
+    )
+    db.add(run)
+    db.commit()
+    return run
+
+
+def run_sql(
+    db: Session,
+    reader: Engine,
+    user: User,
+    workspace_id: uuid.UUID,
+    sql: str,
+    question: str | None = None,
+) -> QueryOutcome:
+    ws, _ = workspace_service.get_workspace(db, user, workspace_id)  # 비멤버는 404
+    settings = get_settings()
+    started = time.perf_counter()
+    common = dict(workspace_id=ws.id, user_id=user.id, question=question, submitted_sql=sql)
+
+    try:
+        validated = validate_sql(sql, build_policy(db, ws.id), settings.query_max_rows)
+    except SqlValidationError as e:
+        _record(
+            db, **common, status=STATUS_REJECTED, started=started,
+            error_code=e.code, error_message=e.message,
+        )  # fmt: skip
+        raise AppError(422, e.code, e.message) from None
+
+    try:
+        result = sql_executor.execute(
+            reader, validated, settings.query_max_rows, settings.query_timeout_ms
+        )
+    except sql_executor.SqlExecutionError as e:
+        _record(
+            db, **common, status=STATUS_TIMEOUT if e.timed_out else STATUS_ERROR, started=started,
+            validated=validated, error_code=e.code, error_message=e.detail or e.message,
+        )  # fmt: skip
+        raise AppError(504 if e.timed_out else 400, e.code, e.message) from None
+
+    run = _record(
+        db, **common, status=STATUS_SUCCESS, started=started, validated=validated,
+        row_count=len(result.rows), truncated=result.truncated,
+    )  # fmt: skip
+    return QueryOutcome(
+        run_id=run.id,
+        columns=result.columns,
+        rows=result.rows,
+        truncated=result.truncated,
+        executed_sql=validated.sql,
+        duration_ms=result.duration_ms,
+    )
