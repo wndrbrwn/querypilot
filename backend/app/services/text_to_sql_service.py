@@ -3,10 +3,10 @@
 import time
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from langgraph.errors import GraphRecursionError
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
@@ -142,3 +142,19 @@ def answer_question(
         chart_spec=state.get("chart_spec"),
         agent_run_id=run.id,
     )
+
+
+STALE_RUN_MINUTES = 30  # LLM 타임아웃·재시도를 모두 합쳐도 넘지 않는 시간
+
+
+def fail_stale_runs(db: Session, now: datetime | None = None) -> int:
+    """프로세스가 중간에 죽어 running 으로 남은 기록을 failed 로 정리한다(기동 시 1회).
+    다른 태스크가 처리 중인 최근 기록은 건드리지 않도록 충분히 오래된 것만 대상으로 한다."""
+    cutoff = (now or datetime.now(UTC)) - timedelta(minutes=STALE_RUN_MINUTES)
+    result = db.execute(
+        update(AgentRun)
+        .where(AgentRun.status == RUN_RUNNING, AgentRun.created_at < cutoff)
+        .values(status=RUN_FAILED, error_code="INTERRUPTED")
+    )
+    db.commit()
+    return result.rowcount or 0

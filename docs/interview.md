@@ -78,6 +78,6 @@ argon2, JWT를 httpOnly 쿠키에 담고 서버 측 세션(`jti`)으로 폐기�
 
 ## 숫자로 말하기 (2026-12-17 기준, 재측정 필요)
 
-- 백엔드 pytest 421개(실제 PostgreSQL·Redis), 프론트 vitest 25개, E2E 3개 — 모두 GitHub Actions 에서 푸시마다 실행.
+- 백엔드 pytest 423개(실제 PostgreSQL·Redis), 프론트 vitest 25개, E2E 3개 — 모두 GitHub Actions 에서 푸시마다 실행.
 - 검증기 단위 테스트 130여 개, DB 레벨 쓰기 차단 테스트, 평가 53문항(안전성 17).
 - ADR 17개.

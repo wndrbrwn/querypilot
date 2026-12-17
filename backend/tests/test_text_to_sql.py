@@ -296,3 +296,27 @@ def test_prompts_include_today_date(client, ws, use_provider):
 
 def test_date_context_uses_given_date():
     assert "Today's date is 2026-03-05 (UTC)" in date_context(datetime(2026, 3, 5, 23, 59, tzinfo=UTC))
+
+
+def test_fail_stale_runs_marks_only_old_running(client, db_session):
+    # 프로세스가 죽어 running 으로 남은 기록만 정리하고, 진행 중일 수 있는 최근 기록은 둔다
+    from datetime import timedelta
+
+    from app.models.user import User
+    from app.services.text_to_sql_service import STALE_RUN_MINUTES, fail_stale_runs
+
+    signup(client)
+    ws = uuid.UUID(client.post("/api/v1/workspaces", json={"name": "W"}).json()["id"])
+    user = db_session.scalar(select(User))
+    now = datetime.now(UTC)
+    old = AgentRun(workspace_id=ws, user_id=user.id, question="q", status="running",
+                   created_at=now - timedelta(minutes=STALE_RUN_MINUTES + 1))  # fmt: skip
+    fresh = AgentRun(workspace_id=ws, user_id=user.id, question="q", status="running", created_at=now)
+    db_session.add_all([old, fresh])
+    db_session.commit()
+
+    assert fail_stale_runs(db_session, now) == 1
+    db_session.refresh(old)
+    db_session.refresh(fresh)
+    assert (old.status, old.error_code) == ("failed", "INTERRUPTED")
+    assert fresh.status == "running"

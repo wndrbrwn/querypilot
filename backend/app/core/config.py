@@ -51,6 +51,8 @@ class Settings(BaseSettings):
     query_max_rows: int = 1000
     query_timeout_ms: int = 10_000
     query_pool_size: int = 10
+    # 넓은 텍스트 컬럼·string_agg 로 결과가 커지는 경우 대비(행 상한과 별개). 응답·LLM 프롬프트 보호
+    query_max_result_bytes: int = 5_000_000
 
     # Redis (레이트리밋). 장애 시 fail-open (ADR 0010)
     redis_host: str = "localhost"
