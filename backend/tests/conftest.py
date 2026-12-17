@@ -13,6 +13,7 @@ os.environ["POSTGRES_APP_DB"] = "querypilot_test"
 os.environ["POSTGRES_ANALYTICS_DB"] = "querypilot_analytics_test"
 os.environ["JWT_SECRET_KEY"] = "test-secret-key-" + "x" * 32
 # 같은 클러스터의 개발 서버 query_reader 와 비밀번호가 충돌하지 않도록 롤 이름을 분리합니다.
+os.environ["LLM_API_KEY"] = ""  # 실제 키가 테스트로 새어 들어가지 않도록
 os.environ["QUERY_READER_USER"] = "query_reader_test"
 os.environ["QUERY_READER_PASSWORD"] = "test-reader-password-" + "y" * 16
 
@@ -81,7 +82,7 @@ def _clean_databases(_prepare_database):
         conn.execute(
             text(
                 "TRUNCATE users, workspaces, workspace_members, "
-                "data_sources, source_tables, source_columns, uploads, query_runs CASCADE"
+                "data_sources, source_tables, source_columns, uploads, query_runs, llm_calls CASCADE"
             )
         )
     _drop_workspace_schemas()
