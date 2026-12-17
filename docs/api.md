@@ -12,5 +12,8 @@
 | GET | /api/v1/workspaces | 내 Workspace 목록 | 200 | 401 |
 | GET | /api/v1/workspaces/{id} | 상세 | 200 | 401, 404 WORKSPACE_NOT_FOUND |
 | PATCH | /api/v1/workspaces/{id} | 이름 변경(owner만) | 200 | 403 FORBIDDEN, 404 |
+| POST | /api/v1/workspaces/{id}/data-sources/sample | 샘플 이커머스 데이터 적재 + 프로파일링 (owner/editor) | 201 | 403, 404, 409 SAMPLE_ALREADY_LOADED |
+| GET | /api/v1/workspaces/{id}/data-sources | 데이터 소스 + 테이블 + 컬럼 통계 | 200 | 404 |
+| GET | /api/v1/workspaces/{id}/tables/{table_id}/preview?limit=20 | 미리보기 (limit 1~100) | 200 | 404 TABLE_NOT_FOUND, 422 |
 
 모든 변경 요청: 허용되지 않은 `Origin` 헤더 → 403 CSRF_ORIGIN_DENIED
