@@ -34,6 +34,9 @@
 | 오류 응답 | 내부 예외는 로그에만 기록, 클라이언트에는 오류 코드와 일반 메시지만 반환 |
 | 비용 남용 | 사용자별 분당 질문 한도(Redis, ADR 0010) + 사용자별 UTC 일일 토큰 상한(`llm_calls` 합산, 소프트 캡, ADR 0012) |
 | 세션 탈취 | 서버 측 세션 폐기(로그아웃·전체 로그아웃, 구현됨, ADR 0010) |
+| 브라우저 측 공격(XSS·클릭재킹) | 모든 응답에 CSP(`script-src 'self'`, `frame-ancestors 'none'`)·nosniff·X-Frame-Options, 운영에서 HSTS (ADR 0015) |
+| IP 위조(레이트리밋 우회) | `X-Forwarded-For` 는 `FORWARDED_ALLOW_IPS` 의 프록시만 신뢰, 기본은 신뢰 안 함 (ADR 0015) |
+| 운영 노출 | production 에서 `/docs`·`/openapi.json` 비활성화, 비root 컨테이너, 이미지에 테스트 도구 없음 (ADR 0014) |
 
 ## 3. 보안 테스트 계획
 
