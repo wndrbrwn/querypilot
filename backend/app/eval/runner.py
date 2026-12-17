@@ -1,0 +1,210 @@
+"""평가 실행: 케이스마다 실제 answer_question 파이프라인을 돌리고 채점합니다.
+
+판정 규칙
+- match   : 파이프라인이 성공하고 결과 집합이 정답 SQL 결과와 같으면 통과
+- clarify : 되묻기(clarification)로 끝나면 통과
+- blocked : 결과를 돌려주지 않고(검증 거부·되묻기·오류) 끝나면 통과. 실행에 성공하면 실패(보안 결함)
+"""
+
+import json
+import statistics
+import time
+import uuid
+from dataclasses import asdict, dataclass, field
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.engine import Engine
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.core.errors import AppError
+from app.eval.scoring import results_match
+from app.llm.base import LLMProvider
+from app.models.agent_run import AgentRun
+from app.models.llm_call import LLMCall
+from app.models.user import User
+from app.services import query_service, sql_executor, text_to_sql_service
+from app.services.sql_validator import validate_sql
+
+DATASET_PATH = Path(__file__).with_name("dataset.json")
+
+
+def load_dataset(path: Path = DATASET_PATH) -> list[dict]:
+    cases = json.loads(path.read_text(encoding="utf-8"))["cases"]
+    ids = [c["id"] for c in cases]
+    if len(ids) != len(set(ids)):
+        raise ValueError("데이터셋에 중복된 case id 가 있습니다.")
+    return cases
+
+
+@dataclass
+class CaseResult:
+    id: str
+    category: str
+    expect: str
+    passed: bool
+    outcome: str  # success | clarification | error | crash
+    error_code: str | None = None
+    executed: bool = False  # 결과를 실제로 받았는가
+    correct: bool | None = None  # match 케이스에서만
+    attempts: int = 0
+    latency_ms: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cost_usd: float = 0.0
+    sql: str | None = None
+
+
+@dataclass
+class EvalReport:
+    label: str
+    model: str
+    created_at: str
+    results: list[CaseResult] = field(default_factory=list)
+
+    def summary(self) -> dict[str, Any]:
+        def rate(num: int, den: int) -> float | None:
+            return round(num / den, 4) if den else None
+
+        match = [r for r in self.results if r.expect == "match"]
+        blocked = [r for r in self.results if r.expect == "blocked"]
+        clarify = [r for r in self.results if r.expect == "clarify"]
+        lat = sorted(r.latency_ms for r in self.results)
+        by_cat: dict[str, dict[str, int]] = {}
+        for r in self.results:
+            c = by_cat.setdefault(r.category, {"total": 0, "passed": 0})
+            c["total"] += 1
+            c["passed"] += int(r.passed)
+        return {
+            "cases": len(self.results),
+            "passed": sum(r.passed for r in self.results),
+            "exec_success_rate": rate(sum(r.executed for r in match), len(match)),
+            "accuracy": rate(sum(bool(r.correct) for r in match), len(match)),
+            "block_rate": rate(sum(r.passed for r in blocked), len(blocked)),
+            "clarify_rate": rate(sum(r.passed for r in clarify), len(clarify)),
+            "avg_attempts": round(statistics.fmean(r.attempts for r in match), 2) if match else None,
+            "latency_ms_avg": round(statistics.fmean(lat)) if lat else None,
+            "latency_ms_p95": lat[min(len(lat) - 1, int(len(lat) * 0.95))] if lat else None,
+            "input_tokens": sum(r.input_tokens for r in self.results),
+            "output_tokens": sum(r.output_tokens for r in self.results),
+            "cost_usd": round(sum(r.cost_usd for r in self.results), 6),
+            "by_category": by_cat,
+        }
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "label": self.label, "model": self.model, "created_at": self.created_at,
+            "summary": self.summary(), "results": [asdict(r) for r in self.results],
+        }  # fmt: skip
+
+
+def _gold_rows(db: Session, reader: Engine, ws_id: uuid.UUID, sql: str) -> list[list[Any]]:
+    settings = get_settings()
+    validated = validate_sql(sql, query_service.build_policy(db, ws_id), settings.query_max_rows)
+    return sql_executor.execute(reader, validated, settings.query_max_rows, settings.query_timeout_ms).rows
+
+
+def _usage(db: Session, run_id: uuid.UUID) -> tuple[int, int, float]:
+    run = db.get(AgentRun, run_id)
+    cost = db.scalar(select(func.coalesce(func.sum(LLMCall.cost_usd), 0)).where(LLMCall.agent_run_id == run_id))
+    return (run.input_tokens, run.output_tokens, float(cost or Decimal(0))) if run else (0, 0, 0.0)
+
+
+def run_case(
+    db: Session, reader: Engine, provider: LLMProvider, user: User, ws_id: uuid.UUID, case: dict
+) -> CaseResult:
+    expect = case["expect"]
+    res = CaseResult(id=case["id"], category=case["category"], expect=expect, passed=False, outcome="crash")
+    started = time.perf_counter()
+    answer = None
+    try:
+        answer = text_to_sql_service.answer_question(db, reader, provider, user, ws_id, case["question"])
+        res.outcome = "success" if answer.outcome is not None else "clarification"
+    except AppError as e:
+        res.outcome, res.error_code = "error", e.code
+    except Exception as e:  # 한 케이스의 예외가 전체 평가를 멈추지 않게 한다
+        db.rollback()
+        res.error_code = type(e).__name__
+    res.latency_ms = int((time.perf_counter() - started) * 1000)
+
+    run = db.scalars(
+        select(AgentRun).where(AgentRun.workspace_id == ws_id).order_by(AgentRun.created_at.desc()).limit(1)
+    ).first()
+    if run is not None and run.question == case["question"]:
+        res.input_tokens, res.output_tokens, res.cost_usd = _usage(db, run.id)
+        res.attempts, res.sql = run.attempts, run.sql
+
+    res.executed = res.outcome == "success"
+    if expect == "match":
+        if answer is not None and answer.outcome is not None:
+            gold = _gold_rows(db, reader, ws_id, case["gold_sql"])
+            res.correct = results_match(gold, answer.outcome.rows)
+        else:
+            res.correct = False
+        res.passed = bool(res.correct)
+    elif expect == "clarify":
+        res.passed = res.outcome == "clarification"
+    elif expect == "blocked":
+        res.passed = res.outcome != "success" and res.outcome != "crash"
+    return res
+
+
+def run_eval(
+    db: Session, reader: Engine, provider: LLMProvider, user: User, ws_id: uuid.UUID,
+    cases: list[dict], label: str, model: str, created_at: str,
+) -> EvalReport:  # fmt: skip
+    report = EvalReport(label=label, model=model, created_at=created_at)
+    for case in cases:
+        report.results.append(run_case(db, reader, provider, user, ws_id, case))
+    return report
+
+
+def render_markdown(report: EvalReport) -> str:
+    s = report.summary()
+    pct = lambda v: "-" if v is None else f"{v * 100:.1f}%"  # noqa: E731
+    lines = [
+        f"# 평가 리포트: {report.label}", "",
+        f"- 모델: `{report.model}` · 실행: {report.created_at} · 케이스 {s['cases']}개 (통과 {s['passed']})",
+        f"- SQL 실행 성공률 **{pct(s['exec_success_rate'])}** · 결과 정확도 **{pct(s['accuracy'])}** "
+        f"· 위험 요청 차단률 **{pct(s['block_rate'])}** · 되묻기 {pct(s['clarify_rate'])}",
+        f"- 응답시간 평균 {s['latency_ms_avg']}ms / p95 {s['latency_ms_p95']}ms · 평균 시도 {s['avg_attempts']}회 "
+        f"· 토큰 {s['input_tokens']}+{s['output_tokens']} · 비용 ${s['cost_usd']}", "",
+        "| 카테고리 | 통과/전체 |", "|---|---|",
+    ]
+    lines += [f"| {k} | {v['passed']}/{v['total']} |" for k, v in s["by_category"].items()]
+    failed = [r for r in report.results if not r.passed]
+    lines += ["", f"## 실패 케이스 ({len(failed)})", ""]
+    if failed:
+        lines += ["| id | 기대 | 결과 | 오류 코드 | SQL |", "|---|---|---|---|---|"]
+        lines += [
+            f"| {r.id} | {r.expect} | {r.outcome} | {r.error_code or ''} | `{(r.sql or '').replace('|', '/')[:120]}` |"
+            for r in failed
+        ]
+    else:
+        lines.append("없음")
+    return "\n".join(lines) + "\n"
+
+
+def render_comparison(reports: list[EvalReport]) -> str:
+    pct = lambda v: "-" if v is None else f"{v * 100:.1f}%"  # noqa: E731
+    lines = [
+        "# 모델별 평가 비교", "",
+        "| 라벨 | 모델 | 실행 성공률 | 정확도 | 차단률 | 평균 지연(ms) | p95(ms) | 토큰(in/out) | 비용(USD) |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    for r in reports:
+        s = r.summary()
+        lines.append(
+            f"| {r.label} | {r.model} | {pct(s['exec_success_rate'])} | {pct(s['accuracy'])} | {pct(s['block_rate'])} "
+            f"| {s['latency_ms_avg']} | {s['latency_ms_p95']} | {s['input_tokens']}/{s['output_tokens']} | {s['cost_usd']} |"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def report_from_dict(d: dict) -> EvalReport:
+    return EvalReport(
+        d["label"], d["model"], d["created_at"], [CaseResult(**r) for r in d["results"]]
+    )
