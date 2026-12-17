@@ -40,7 +40,7 @@ def _run(ctx, provider, cases):
 
 
 def test_dataset_is_well_formed():
-    assert len(CASES) >= 30
+    assert len(CASES) >= 50
     for c in CASES:
         assert c["expect"] in {"match", "blocked", "clarify"}
         assert c["question"].strip() and len(c["question"]) <= 500
@@ -79,8 +79,8 @@ def test_oracle_passes_every_case_and_gold_is_nonempty(eval_ctx):
 def test_top_n_gold_queries_have_no_ties_at_the_boundary(eval_ctx):
     db, reader, _, ws_id = eval_ctx
     by_id = {c["id"]: c for c in CASES}
-    # agg-03 은 LIMIT 3, agg-05 는 LIMIT 1: 경계 값이 같으면 정답이 비결정적이므로 LIMIT 을 늘려 확인
-    for cid, n in (("agg-03", 3), ("agg-05", 1)):
+    # Top-N 정답: 경계 값이 같으면 정답이 비결정적이므로 LIMIT 을 늘려 확인
+    for cid, n in (("agg-03", 3), ("agg-05", 1), ("simple-09", 3), ("agg-10", 5)):
         sql = by_id[cid]["gold_sql"].replace(f"LIMIT {n}", f"LIMIT {n + 1}")
         rows = runner._gold_rows(db, reader, ws_id, sql)
         assert len(rows) == n + 1 and rows[n - 1][1] != rows[n][1], cid
@@ -111,3 +111,24 @@ def test_markdown_and_comparison_render(eval_ctx):
     assert "평가 리포트" in runner.render_markdown(report)
     again = runner.report_from_dict(report.to_dict())
     assert "모델별 평가 비교" in runner.render_comparison([report, again])
+
+
+def test_repeat_runs_each_case_and_flags_flaky(eval_ctx):
+    case = next(c for c in CASES if c["id"] == "simple-01")
+
+    class Flip:  # 호출마다 정답/오답을 번갈아 내는 Provider
+        def __init__(self):
+            self.n = 0
+            self.oracle = OracleProvider(oracle_answers([case]))
+            self.bad = OracleProvider({case["question"]: {"sql": "SELECT COUNT(*) FROM customers"}})
+
+        def complete_json(self, messages):
+            if "intent classifier" in messages[0].content or "short data insights" in messages[0].content:
+                return self.oracle.complete_json(messages)
+            self.n += 1
+            return (self.oracle if self.n % 2 else self.bad).complete_json(messages)
+
+    db, reader, user, ws_id = eval_ctx
+    rep = runner.run_eval(db, reader, Flip(), user, ws_id, [case], "t", "m", "now", repeat=4)
+    assert [r.passed for r in rep.results] == [True, False, True, False]
+    assert rep.summary()["flaky_cases"] == ["simple-01"]

@@ -66,6 +66,7 @@ def _cmd_run(args) -> int:
         report = run_eval(
             db, get_reader_engine(), provider, user, ws_id, cases,
             label=args.label or args.provider, model=model,
+            repeat=args.repeat,
             created_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
         )  # fmt: skip
     finally:
@@ -95,6 +96,7 @@ def main() -> int:
     r = sub.add_parser("run")
     r.add_argument("--provider", choices=["oracle", "llm"], default="oracle")
     r.add_argument("--label")
+    r.add_argument("--repeat", type=int, default=1, help="케이스 반복 횟수(비결정적 모델의 편차 확인)")
     r.add_argument("--only", nargs="*", help="카테고리 또는 case id")
     r.add_argument("--out", default="eval_reports")
     r.set_defaults(fn=_cmd_run)

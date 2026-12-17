@@ -78,6 +78,10 @@ class EvalReport:
             c = by_cat.setdefault(r.category, {"total": 0, "passed": 0})
             c["total"] += 1
             c["passed"] += int(r.passed)
+        per_case: dict[str, list[bool]] = {}
+        for r in self.results:
+            per_case.setdefault(r.id, []).append(r.passed)
+        flaky = sorted(i for i, v in per_case.items() if 0 < sum(v) < len(v))
         return {
             "cases": len(self.results),
             "passed": sum(r.passed for r in self.results),
@@ -92,6 +96,7 @@ class EvalReport:
             "output_tokens": sum(r.output_tokens for r in self.results),
             "cost_usd": round(sum(r.cost_usd for r in self.results), 6),
             "by_category": by_cat,
+            "flaky_cases": flaky,  # 반복 실행에서 통과/실패가 섞인 케이스
         }
 
     def to_dict(self) -> dict[str, Any]:
@@ -154,11 +159,13 @@ def run_case(
 
 def run_eval(
     db: Session, reader: Engine, provider: LLMProvider, user: User, ws_id: uuid.UUID,
-    cases: list[dict], label: str, model: str, created_at: str,
+    cases: list[dict], label: str, model: str, created_at: str, repeat: int = 1,
 ) -> EvalReport:  # fmt: skip
+    """repeat > 1 이면 케이스를 반복 실행한다(실제 모델은 비결정적이므로 flaky 케이스를 가려내기 위함)."""
     report = EvalReport(label=label, model=model, created_at=created_at)
     for case in cases:
-        report.results.append(run_case(db, reader, provider, user, ws_id, case))
+        for _ in range(max(1, repeat)):
+            report.results.append(run_case(db, reader, provider, user, ws_id, case))
     return report
 
 
@@ -176,6 +183,8 @@ def render_markdown(report: EvalReport) -> str:
     ]
     lines += [f"| {k} | {v['passed']}/{v['total']} |" for k, v in s["by_category"].items()]
     failed = [r for r in report.results if not r.passed]
+    if s["flaky_cases"]:
+        lines.insert(7, f"- 불안정(반복 중 결과가 갈린) 케이스: {', '.join(s['flaky_cases'])}")
     lines += ["", f"## 실패 케이스 ({len(failed)})", ""]
     if failed:
         lines += ["| id | 기대 | 결과 | 오류 코드 | SQL |", "|---|---|---|---|---|"]
