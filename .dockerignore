@@ -1,0 +1,17 @@
+# 루트 컨텍스트 빌드(infra/Dockerfile)용. 비밀·산출물·의존성 폴더는 이미지에 넣지 않는다.
+.git
+.github
+.env
+.env.*
+**/node_modules
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.ruff_cache
+frontend/dist
+frontend/test-results
+frontend/playwright-report
+backend/eval_reports
+backend/tests
+docs
+*.csv

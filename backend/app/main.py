@@ -1,5 +1,6 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 
@@ -8,6 +9,7 @@ from app.api.v1 import api_router
 from app.core.config import get_settings
 from app.core.csrf import OriginCheckMiddleware
 from app.core.errors import register_error_handlers
+from app.core.spa import mount_spa
 from app.db.reader_role import ensure_query_reader
 from app.db.session import get_analytics_engine
 
@@ -21,8 +23,12 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     yield
 
 
-app = FastAPI(title="QueryPilot API", version="0.1.0", lifespan=lifespan)
+# 운영에서는 API 문서·스키마를 공개하지 않는다(공격 표면 축소). 개발에서는 gen:api 가 /openapi.json 을 쓴다.
+_docs = {} if not settings.is_production else {"docs_url": None, "redoc_url": None, "openapi_url": None}
+app = FastAPI(title="QueryPilot API", version="0.1.0", lifespan=lifespan, **_docs)
 app.add_middleware(OriginCheckMiddleware, allowed_origins=settings.allowed_origins)
 register_error_handlers(app)
 app.include_router(health.router)
 app.include_router(api_router)
+if settings.static_dir:
+    mount_spa(app, Path(settings.static_dir))

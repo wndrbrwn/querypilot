@@ -67,6 +67,15 @@ cd frontend; npm install; npm run dev
 
 브라우저에서 http://localhost:5173 → 가입 → Workspace 생성 → **샘플 불러오기** → 질문.
 
+## 운영 이미지 (로컬 확인)
+
+```powershell
+docker compose --env-file .env -f infra/docker-compose.prod.yml up --build -d   # migrate 1회 → app, http://localhost:8080
+docker compose --env-file .env -f infra/docker-compose.prod.yml down
+```
+
+프론트 정적 빌드를 FastAPI 가 같은 origin 으로 서빙하고, production 에서는 `/docs` 를 비활성화합니다(ADR 0014). CI(GitHub Actions)는 푸시마다 backend·frontend·e2e·운영 이미지 스모크를 실행합니다.
+
 ## 테스트
 
 ```powershell

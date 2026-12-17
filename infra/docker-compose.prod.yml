@@ -1,0 +1,72 @@
+# 운영 이미지 로컬 확인용 (개발용 compose 와 별개, 소스 마운트·--reload 없음).
+#   docker compose --env-file .env -f infra/docker-compose.prod.yml up --build -d
+#   → http://localhost:8080  (APP_ENV=production 이라 쿠키가 Secure. 브라우저는 localhost 를 보안 컨텍스트로 취급)
+name: querypilot-prod
+
+x-app-env: &app-env
+  POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER 를 .env 에 설정하세요}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD 를 .env 에 설정하세요}
+  POSTGRES_HOST: postgres
+  POSTGRES_APP_DB: ${POSTGRES_APP_DB:-querypilot_app}
+  POSTGRES_ANALYTICS_DB: ${POSTGRES_ANALYTICS_DB:-querypilot_analytics}
+  JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY 를 .env 에 설정하세요}
+  QUERY_READER_PASSWORD: ${QUERY_READER_PASSWORD:?QUERY_READER_PASSWORD 를 .env 에 설정하세요}
+  REDIS_HOST: redis
+  REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD 를 .env 에 설정하세요}
+  LLM_API_KEY: ${LLM_API_KEY:-}
+  LLM_BASE_URL: ${LLM_BASE_URL:-}
+  LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+  ALLOWED_ORIGINS: '["http://localhost:8080"]'
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_APP_DB:-querypilot_app}
+      POSTGRES_ANALYTICS_DB: ${POSTGRES_ANALYTICS_DB:-querypilot_analytics}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--requirepass", "${REDIS_PASSWORD}"]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$REDIS_PASSWORD\" --no-auth-warning ping | grep PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  migrate:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    image: querypilot:local
+    command: ["alembic", "upgrade", "head"]
+    environment: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app:
+    image: querypilot:local
+    environment: *app-env
+    ports:
+      - "127.0.0.1:8080:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+volumes:
+  pgdata:

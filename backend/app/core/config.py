@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     login_max_attempts: int = 5
     login_lockout_minutes: int = 15
 
+    # 운영 이미지: 프론트 정적 빌드 디렉터리(설정 시 같은 origin 으로 서빙, ADR 0014)
+    static_dir: str | None = None
+
     # 업로드
     max_upload_bytes: int = 10 * 1024 * 1024
 
@@ -90,6 +93,10 @@ class Settings(BaseSettings):
         if len(v.get_secret_value()) < MIN_JWT_SECRET_LENGTH:
             raise ValueError(f"JWT_SECRET_KEY must be at least {MIN_JWT_SECRET_LENGTH} characters")
         return v
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env == "production"
 
     @property
     def cookie_secure(self) -> bool:

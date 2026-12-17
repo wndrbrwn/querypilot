@@ -117,3 +117,37 @@ jobs:
       - name: Backend logs on failure
         if: failure()
         run: docker compose --env-file .env -f infra/docker-compose.yml -f infra/docker-compose.e2e.yml logs --tail 200 backend llm-stub
+
+  image:
+    # 운영 이미지(infra/Dockerfile)를 빌드하고 migrate → app 순서로 띄워 스모크한다 (ADR 0014).
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Write CI-only .env
+        run: |
+          cat > .env <<'ENV'
+          POSTGRES_USER=querypilot
+          POSTGRES_PASSWORD=ci-postgres-password
+          JWT_SECRET_KEY=ci-only-jwt-secret-not-used-anywhere-xxxxxxxx
+          QUERY_READER_PASSWORD=ci-only-reader-password
+          REDIS_PASSWORD=ci-only-redis-password
+          ENV
+      - name: Build and start production stack
+        run: docker compose --env-file .env -f infra/docker-compose.prod.yml up --build -d --wait app
+      - name: Smoke
+        run: |
+          set -e
+          code() { curl -s -o /dev/null -w "%{http_code}" "$@"; }
+          for i in $(seq 1 30); do curl -fs http://localhost:8080/health >/dev/null && break; sleep 2; done
+          test "$(code http://localhost:8080/health/db)" = 200
+          curl -fs http://localhost:8080/workspaces | grep -q 'id="root"'
+          test "$(code http://localhost:8080/api/v1/nope)" = 404
+          test "$(code http://localhost:8080/api/v1/auth/me)" = 401
+          ! curl -s http://localhost:8080/openapi.json | grep -q '"openapi"'
+          test "$(docker compose --env-file .env -f infra/docker-compose.prod.yml exec -T app id -u)" = 10001
+          ! docker compose --env-file .env -f infra/docker-compose.prod.yml exec -T app python -c "import pytest" 2>/dev/null
+      - name: Logs on failure
+        if: failure()
+        run: docker compose --env-file .env -f infra/docker-compose.prod.yml logs --tail 200
