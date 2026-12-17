@@ -75,3 +75,45 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+
+  e2e:
+    # 실제 compose 스택(postgres·redis·backend) + 결정적 LLM 스텁 위에서 Playwright 핵심 시나리오를 돌린다.
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - name: Write CI-only .env
+        # CI 전용 더미 값. 실제 키·비밀번호는 쓰지 않는다(LLM 은 스텁).
+        run: |
+          cat > .env <<'ENV'
+          APP_ENV=development
+          POSTGRES_USER=querypilot
+          POSTGRES_PASSWORD=ci-postgres-password
+          JWT_SECRET_KEY=ci-only-jwt-secret-not-used-anywhere-xxxxxxxx
+          QUERY_READER_PASSWORD=ci-only-reader-password
+          REDIS_PASSWORD=ci-only-redis-password
+          ENV
+      - name: Start stack
+        run: |
+          docker compose --env-file .env -f infra/docker-compose.yml -f infra/docker-compose.e2e.yml up -d --build --wait postgres redis
+          docker compose --env-file .env -f infra/docker-compose.yml -f infra/docker-compose.e2e.yml run --rm --no-deps backend alembic upgrade head
+          docker compose --env-file .env -f infra/docker-compose.yml -f infra/docker-compose.e2e.yml up -d backend llm-stub
+          for i in $(seq 1 60); do curl -fs http://localhost:8000/health && exit 0; sleep 2; done
+          exit 1
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      - run: npx playwright test
+        working-directory: frontend
+        env:
+          CHANNEL: chromium
+      - name: Backend logs on failure
+        if: failure()
+        run: docker compose --env-file .env -f infra/docker-compose.yml -f infra/docker-compose.e2e.yml logs --tail 200 backend llm-stub
