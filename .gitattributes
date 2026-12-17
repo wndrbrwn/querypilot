@@ -1,0 +1,6 @@
+# 줄바꿈을 LF로 고정합니다 (Windows에서 쉘 스크립트가 CRLF가 되면 컨테이너에서 실행되지 않음)
+* text=auto eol=lf
+*.sh text eol=lf
+*.png binary
+*.jpg binary
+*.xlsx binary

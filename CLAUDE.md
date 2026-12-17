@@ -542,12 +542,16 @@ querypilot/
 | Phase 0 | 설계 문서(`docs/architecture.md`, `docs/security.md`), ADR 0001 | 완료 (사용자 승인) |
 | **A** | 뼈대·인프라: Docker Compose(postgres:17 + backend), 설정, 헬스체크, DB 2개 | **완료·검증됨** (pytest 6 passed, `/health/db` 정상, GitHub push 성공) |
 | **B** | 인증 + Workspace 백엔드 (`/api/v1/auth/*`, `/api/v1/workspaces*`), 마이그레이션 0001, ADR 0002, `docs/api.md` | **검증됨** (pytest 36 passed). 커밋/푸시 실행 여부는 **미확인** |
-| **C** | 프론트엔드 기본: Vite+React+TS, Tailwind v4, 로그인/가입/Workspace 화면, Vitest 8개 | 코드 전달됨. **`npm test`/`npm run build`/브라우저 확인 결과 미보고** |
-| **D** | Phase 2 전반: 샘플 데이터, 프로파일링, 스키마 탐색, 미리보기 API·화면, 마이그레이션 0002, ADR 0003 | 코드 전달됨(한 번 재생성본으로 재전달). **미검증** |
-| **E** | Phase 2 후반: CSV/Excel 업로드·검증·타입 추론·삭제, 마이그레이션 0003, ADR 0004 | 코드 전달됨. DB 필요 없는 로직 50여 개 검사만 통과. **DB 포함 pytest 미검증** |
+| **C** | 프론트엔드 기본: Vite+React+TS, Tailwind v4, 로그인/가입/Workspace 화면, Vitest | **검증됨** (2026-12-17: vitest 13, build 통과, 브라우저 수동 확인). TypeScript는 openapi-typescript peer 충돌로 `~5.9.3` 고정 |
+| **D** | Phase 2 전반: 샘플 데이터, 프로파일링, 스키마 탐색, 미리보기 API·화면, 마이그레이션 0002, ADR 0003 | **검증됨** (pytest 111개 통과, 샘플 불러오기 수동 확인) |
+| **E** | Phase 2 후반: CSV/Excel 업로드·검증·타입 추론·삭제, 마이그레이션 0003, ADR 0004 | **검증됨** (CSV 선행 0 보존, XLSX 중복 테이블명 처리, 삭제 시 분석 테이블 제거 확인) |
+| **Phase 2 마무리** | `requirements.lock.txt` 갱신, `docs/architecture.md` Phase 2 반영 | **완료·푸시됨** |
+| **F** | SQL 안전성·실행 엔진 (`query_reader` 롤, SQLGlot 검증기, 실행기, `query_runs`, ADR 0005) | **설계안 제시, 사용자 승인 대기.** 미결: 함수 정책(차단 목록 vs 화이트리스트) 선택, `sqlglot` 추가 승인. 코드는 아직 없음 |
+
+> 2026-12-17 기준 B~E와 Phase 2 마무리는 모두 커밋·푸시됐다. 위 표의 "검증됨"은 실제 실행 결과다.
+> 설계안 요지: 롤은 앱 기동 시 멱등 코드로 생성(`ALTER DEFAULT PRIVILEGES`), AI SQL은 reader 엔진으로만 실행, 검증기는 파싱→단일 문장→SELECT만→테이블·컬럼 허용 목록→위험 함수→LIMIT 재작성, 기본값은 행 1,000·실행 10초·연결 10. 이번 배치는 내부 서비스 함수까지만 만들고 HTTP API는 배치 G에서 붙인다.
 
 - D → E 순서로 적용해야 한다(E가 D의 일부 파일을 덮어씀: `data_service.py`, `data_repository.py`, `api/v1/data.py`, `models/__init__.py`, `conftest.py`, `test_profiling.py`, `identifiers.py`, `client.ts`, `hooks.ts`, `WorkspaceDetailPage.tsx`, `docs/api.md`). 저장소에 이미 반영돼 있으면 신경 쓸 필요 없다.
-- `PROGRESS.md`(있다면)는 배치 B 구현 직전 시점의 낡은 기록이다. 이 문서로 대체하고 `docs/`로 옮기거나 지운다. 사용자 확인 후 처리.
 - 이전 세션은 `docs/architecture.md`, `docs/security.md`를 **이 세션에서 직접 열어 보지 못했다**(Phase 0 산출물로 기록만 확인). 먼저 읽어서 현재 코드와 어긋나는 부분이 있는지 본다.
 
 ### 3-2. 구현된 API (`docs/api.md`가 정본)
@@ -643,6 +647,7 @@ querypilot/
 - **목표**: QueryPilot을 **GitHub 취업 포트폴리오**로 쓰고 **AI Backend / LLM Engineer** 지원에 활용한다. 그래서 기술적 깊이, 보안, 평가, 문서화(ADR, README, 아키텍처 다이어그램), 면접 대비가 중요하다. 프로젝트 완성 후 전체 코드 아키텍처 리뷰와 면접 대비 질문을 진행해야 한다.
 - **경험 수준**: 코딩 경험이 많지 않다. AI가 구현을 주도하고, 사용자는 방향과 기능을 결정한다. 전문 용어는 필요할 때 한 줄로 풀어 쓴다.
 - **환경**: MacBook Air (Intel, x86_64), macOS 15.8.3, **zsh**. git 2.44.0, Docker 29.9.3 / Compose v5.7.0, Python 3.12.10, Node v26.15.0 / npm 11.21.3, Homebrew 설치됨. 프로젝트 경로 `~/projects/querypilot`, GitHub private 저장소 연결됨.
+  - **두 번째 컴퓨터: Windows.** 명령은 PowerShell 기준으로 안내한다. 클론 후 `.env`를 새로 만든다(`copy .env.example .env`, `JWT_SECRET_KEY`는 `-join ((1..32)|%{'{0:x2}' -f (Get-Random -Max 256)})`로 생성). `qp` 별칭 대신 `function qp { docker compose --env-file .env -f infra/docker-compose.yml @args }`. 줄바꿈은 `.gitattributes`로 LF 고정(init 쉘 스크립트가 CRLF면 컨테이너에서 실패). 개발 DB 데이터는 기기마다 따로다.
   - Intel Mac이므로 Docker 이미지는 amd64 기준. 터미널 세션마다 `alias qp='docker compose --env-file .env -f infra/docker-compose.yml'`를 쓴다 (`qp exec backend ...`로 컨테이너 안에서 실행).
 - **외부 계정**: OpenAI API 키 보유 (`.env`에만 보관, 채팅·커밋 공유 금지). Phase 3부터 사용.
 - **주당 작업 시간**: **알려진 바 없음.** 이전 대화에서 사용자가 말한 적이 없다. 사용자가 이 항목을 채워 넣을 수 있게 비워 둔다 → `주당 작업 시간: ______` (사용자가 기입).
