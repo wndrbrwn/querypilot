@@ -5,6 +5,7 @@ import { PublicOnly, RequireAuth } from "../features/auth/guards";
 import { LoginPage } from "../pages/LoginPage";
 import { RegisterPage } from "../pages/RegisterPage";
 import { AskPage } from "../pages/AskPage";
+import { HistoryPage } from "../pages/HistoryPage";
 import { WorkspaceDetailPage } from "../pages/WorkspaceDetailPage";
 import { WorkspacesPage } from "../pages/WorkspacesPage";
 
@@ -20,6 +21,7 @@ export function App() {
           <Route path="/workspaces" element={<WorkspacesPage />} />
           <Route path="/workspaces/:workspaceId" element={<WorkspaceDetailPage />} />
           <Route path="/workspaces/:workspaceId/ask" element={<AskPage />} />
+          <Route path="/workspaces/:workspaceId/history" element={<HistoryPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/workspaces" replace />} />

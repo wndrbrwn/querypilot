@@ -9,6 +9,7 @@ import { AskPage } from "./AskPage";
 const WS = { id: "abc", name: "My WS", role: "owner", created_at: "2026-01-01T00:00:00Z" };
 const ANSWER = {
   intent: "simple",
+  chart_spec: { type: "table", x: null, y: [] },
   insight: "주문은 1,500건입니다.",
   agent_run_id: "a1",
   question: "주문 수는?",
@@ -46,6 +47,10 @@ describe("AskPage", () => {
     expect(await screen.findByText(/SELECT count/)).toBeInTheDocument();
     expect(screen.getByText("1,500")).toBeInTheDocument();
     expect(screen.getByText("주문은 1,500건입니다.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Excel 내보내기" })).toHaveAttribute(
+      "href",
+      "/api/v1/workspaces/abc/analyses/a1/export?format=xlsx",
+    );
     const post = fn.mock.calls.find((c) => c[1]?.method === "POST");
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({ question: "주문 수는?" });
   });

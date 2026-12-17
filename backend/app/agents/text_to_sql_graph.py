@@ -21,11 +21,11 @@ from app.core.errors import AppError
 from app.llm.base import LLMMessage, LLMProvider
 from app.models.agent_run import AgentStep
 from app.models.user import User
-from app.services import llm_json, query_service
+from app.services import chart_builder, llm_json, query_service
 from app.services.sql_validator import ValidatedSql
 
 MAX_ATTEMPTS = 3  # 최초 생성 1회 + 자동 수정 2회
-RECURSION_LIMIT = 20  # 정상 최대 경로는 11 step
+RECURSION_LIMIT = 20  # 정상 최대 경로는 12 step
 _RETRYABLE = {400, 422}  # 검증 거부·실행 오류만 재시도. 타임아웃(504)은 재시도하지 않음
 INSIGHT_ROWS = 20
 
@@ -69,6 +69,7 @@ class State(TypedDict, total=False):
     validated: ValidatedSql | None
     outcome: query_service.QueryOutcome | None
     insight: str | None
+    chart_spec: dict | None
 
 
 @dataclass
@@ -88,7 +89,9 @@ class AgentContext:
     _steps: list[str] = field(default_factory=list)
 
     def llm(self, purpose: str, messages: list[LLMMessage]) -> dict[str, Any]:
-        reply = llm_json.call_json(self.db, self.provider, self.ws_id, self.user, purpose, messages)
+        reply = llm_json.call_json(
+            self.db, self.provider, self.ws_id, self.user, purpose, messages, self.run_id
+        )
         self.in_tokens += reply.input_tokens
         self.out_tokens += reply.output_tokens
         return reply.data
@@ -195,6 +198,12 @@ def build_graph(ctx: AgentContext):
             return _feedback(state, e)
         return {"outcome": o, "error": None, "_summary": f"rows={len(o.rows)} truncated={o.truncated}"}
 
+    def visualize(state: State) -> dict[str, Any]:
+        o = state["outcome"]
+        assert o is not None
+        spec = chart_builder.recommend(o.columns, o.rows)
+        return {"chart_spec": spec.model_dump(), "_summary": f"chart={spec.type}"}
+
     def analyze(state: State) -> dict[str, Any]:
         o = state["outcome"]
         assert o is not None
@@ -231,12 +240,13 @@ def build_graph(ctx: AgentContext):
 
     g = StateGraph(State)
     for name, fn in [("intent", intent), ("generate", generate), ("validate", validate),
-                     ("execute", execute), ("analyze", analyze)]:  # fmt: skip
+                     ("execute", execute), ("visualize", visualize), ("analyze", analyze)]:  # fmt: skip
         g.add_node(name, _traced(ctx, name, fn))
     g.add_edge(START, "intent")
     g.add_conditional_edges("intent", after_intent, ["generate", END])
     g.add_conditional_edges("generate", after_generate, ["validate", END])
     g.add_conditional_edges("validate", lambda s: _retry_or_end(s, "execute"), ["execute", "generate", END])
-    g.add_conditional_edges("execute", lambda s: _retry_or_end(s, "analyze"), ["analyze", "generate", END])
+    g.add_conditional_edges("execute", lambda s: _retry_or_end(s, "visualize"), ["visualize", "generate", END])
+    g.add_edge("visualize", "analyze")
     g.add_edge("analyze", END)
     return g.compile()

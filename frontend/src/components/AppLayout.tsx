@@ -38,6 +38,9 @@ export function AppLayout() {
             <NavLink to={`/workspaces/${workspaceId}/ask`} className={navLink}>
               질문
             </NavLink>
+            <NavLink to={`/workspaces/${workspaceId}/history`} className={navLink}>
+              기록
+            </NavLink>
             <NavLink to={`/workspaces/${workspaceId}`} end className={navLink}>
               데이터
             </NavLink>

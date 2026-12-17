@@ -4,7 +4,8 @@ import { useParams } from "react-router";
 import { Button } from "../components/ui/button";
 import { useWorkspace } from "../features/data/hooks";
 import { useAsk } from "../features/query/hooks";
-import { ResultTable } from "../features/query/ResultTable";
+import { ExportLinks } from "../features/query/ExportLinks";
+import { ResultView } from "../features/query/ResultView";
 
 const MAX = 500;
 
@@ -90,11 +91,14 @@ export function AskPage() {
           {result.attempts > 1 && (
             <p className="text-xs text-warn">첫 SQL 이 실패해 AI 가 {result.attempts - 1}회 자동 수정했습니다.</p>
           )}
-          <ResultTable columns={result.columns} rows={result.rows} />
+          <ResultView key={result.agent_run_id} columns={result.columns} rows={result.rows} spec={result.chart_spec} />
           <p className="text-xs text-fg-subtle">
             {result.rows.length.toLocaleString("ko-KR")}행
             {result.truncated && " (행 수 제한으로 일부만 표시)"}
             {result.duration_ms !== null && ` · ${result.duration_ms}ms`}
+          </p>
+          <p className="text-xs">
+            <ExportLinks workspaceId={workspaceId} runId={result.agent_run_id} />
           </p>
         </section>
       )}

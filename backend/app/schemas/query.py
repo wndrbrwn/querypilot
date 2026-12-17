@@ -2,6 +2,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.schemas.chart import ChartSpec
+
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=1, max_length=500)
@@ -28,4 +30,36 @@ class AskResponse(BaseModel):
     attempts: int
     intent: str | None
     insight: str | None
+    chart_spec: ChartSpec | None
     agent_run_id: str
+
+
+class AnalysisItem(BaseModel):
+    id: str
+    question: str
+    status: str
+    intent: str | None
+    sql: str | None
+    row_count: int | None
+    insight: str | None
+    chart_spec: ChartSpec | None
+    is_favorite: bool
+    error_code: str | None
+    created_at: str
+
+
+class AnalysisList(BaseModel):
+    items: list[AnalysisItem]
+    total: int
+
+
+class FavoriteRequest(BaseModel):
+    is_favorite: bool
+
+
+class ResultResponse(BaseModel):
+    columns: list[str]
+    rows: list[list[Any]]
+    truncated: bool
+    duration_ms: int
+    chart_spec: ChartSpec | None

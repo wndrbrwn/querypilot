@@ -23,7 +23,7 @@ class JsonReply:
     output_tokens: int
 
 
-def _record_call(db: Session, *, workspace_id, user_id, purpose, model, status, error_code,
+def _record_call(db: Session, *, workspace_id, user_id, purpose, agent_run_id, model, status, error_code,
                  usage, prompt_chars, digest) -> None:  # fmt: skip
     s = get_settings()
     cost = (
@@ -33,7 +33,7 @@ def _record_call(db: Session, *, workspace_id, user_id, purpose, model, status, 
     db.add(
         LLMCall(
             workspace_id=workspace_id, user_id=user_id, purpose=purpose, model=model,
-            status=status, error_code=error_code, input_tokens=usage[0], output_tokens=usage[1],
+            status=status, error_code=error_code, agent_run_id=agent_run_id, input_tokens=usage[0], output_tokens=usage[1],
             latency_ms=usage[2], cost_usd=cost, prompt_sha256=digest, prompt_chars=prompt_chars,
         )
     )  # fmt: skip
@@ -47,10 +47,12 @@ def call_json(
     user: User,
     purpose: str,
     messages: list[LLMMessage],
+    agent_run_id: uuid.UUID | None = None,
 ) -> JsonReply:
     joined = "\n".join(m.content for m in messages)
     common = dict(
         workspace_id=ws_id, user_id=user.id, purpose=purpose, prompt_chars=len(joined),
+        agent_run_id=agent_run_id,
         digest=hashlib.sha256(joined.encode()).hexdigest(),
     )  # fmt: skip
     try:
