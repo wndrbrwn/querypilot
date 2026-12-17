@@ -13,8 +13,10 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import lru_cache
 from typing import Any, Literal, TypedDict
 
+from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
@@ -101,15 +103,17 @@ class AgentContext:
         return reply.data
 
 
-def _traced(ctx: AgentContext, name: str, fn: Callable[[State], dict[str, Any]]):
-    """노드를 감싸 agent_steps 를 남긴다. 노드는 `_summary`/`_status` 로 기록 내용을 알린다."""
+def _traced(name: str, fn: Callable[[AgentContext, State], dict[str, Any]]):
+    """노드를 감싸 agent_steps 를 남긴다. 노드는 `_summary`/`_status` 로 기록 내용을 알린다.
+    요청별 컨텍스트는 클로저가 아니라 실행 config(`configurable.ctx`)로 받는다(그래프는 한 번만 컴파일)."""
 
-    def wrapper(state: State) -> dict[str, Any]:
+    def wrapper(state: State, config: RunnableConfig) -> dict[str, Any]:
+        ctx: AgentContext = config["configurable"]["ctx"]
         started = time.perf_counter()
         in0, out0 = ctx.in_tokens, ctx.out_tokens
         status, summary = "success", ""
         try:
-            update = fn(state)
+            update = fn(ctx, state)
         except Exception as e:
             status = "error"
             summary = getattr(e, "code", type(e).__name__)
@@ -132,8 +136,15 @@ def _traced(ctx: AgentContext, name: str, fn: Callable[[State], dict[str, Any]])
     return wrapper
 
 
-def build_graph(ctx: AgentContext):
-    def intent(_: State) -> dict[str, Any]:
+@lru_cache(maxsize=1)
+def build_graph():
+    """그래프는 구조가 고정이라 프로세스당 한 번만 컴파일한다.
+
+    요청마다 컴파일하면 LangGraph 가 노드 함수의 바이트코드를 분석하느라 질문 1건에 CPU 약 75ms 를 썼다
+    (프로파일, docs/performance.md). 실행 시 `invoke(state, {"configurable": {"ctx": ctx}})`.
+    """
+
+    def intent(ctx: AgentContext, _: State) -> dict[str, Any]:
         data = ctx.llm(
             "intent",
             [
@@ -154,7 +165,7 @@ def build_graph(ctx: AgentContext):
             "_summary": f"intent={kind}" + (f": {clar[:200]}" if kind == "clarify" else ""),
         }
 
-    def generate(state: State) -> dict[str, Any]:
+    def generate(ctx: AgentContext, state: State) -> dict[str, Any]:
         attempt = state.get("attempt", 0) + 1
         messages = state["messages"]
         data = ctx.llm("text_to_sql", messages)
@@ -178,7 +189,7 @@ def build_graph(ctx: AgentContext):
         return {"error": e, "messages": state["messages"] + [LLMMessage("user", text)],
                 "_status": "error", "_summary": f"{e.code}"}  # fmt: skip
 
-    def validate(state: State) -> dict[str, Any]:
+    def validate(ctx: AgentContext, state: State) -> dict[str, Any]:
         try:
             v = query_service.validate_step(ctx.db, ctx.ws_id, ctx.user, state["sql"] or "", ctx.question)
         except AppError as e:
@@ -187,7 +198,7 @@ def build_graph(ctx: AgentContext):
             return _feedback(state, e)
         return {"validated": v, "error": None, "_summary": f"ok tables={','.join(v.tables)[:100]}"}
 
-    def execute(state: State) -> dict[str, Any]:
+    def execute(ctx: AgentContext, state: State) -> dict[str, Any]:
         try:
             o = query_service.execute_step(
                 ctx.db, ctx.reader, ctx.ws_id, ctx.user, state["sql"] or "",
@@ -199,13 +210,13 @@ def build_graph(ctx: AgentContext):
             return _feedback(state, e)
         return {"outcome": o, "error": None, "_summary": f"rows={len(o.rows)} truncated={o.truncated}"}
 
-    def visualize(state: State) -> dict[str, Any]:
+    def visualize(_ctx: AgentContext, state: State) -> dict[str, Any]:
         o = state["outcome"]
         assert o is not None
         spec = chart_builder.recommend(o.columns, o.rows)
         return {"chart_spec": spec.model_dump(), "_summary": f"chart={spec.type}"}
 
-    def analyze(state: State) -> dict[str, Any]:
+    def analyze(ctx: AgentContext, state: State) -> dict[str, Any]:
         o = state["outcome"]
         assert o is not None
         payload = {
@@ -242,7 +253,7 @@ def build_graph(ctx: AgentContext):
     g = StateGraph(State)
     for name, fn in [("intent", intent), ("generate", generate), ("validate", validate),
                      ("execute", execute), ("visualize", visualize), ("analyze", analyze)]:  # fmt: skip
-        g.add_node(name, _traced(ctx, name, fn))
+        g.add_node(name, _traced(name, fn))
     g.add_edge(START, "intent")
     g.add_conditional_edges("intent", after_intent, ["generate", END])
     g.add_conditional_edges("generate", after_generate, ["validate", END])
