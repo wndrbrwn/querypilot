@@ -1,6 +1,6 @@
 """SQL 실행 서비스: 멤버십 확인 → 검증 → 실행 → 기록.
 
-HTTP API 는 아직 없습니다 (배치 G 의 Text-to-SQL 서비스가 이 함수를 호출합니다).
+검증(validate_step)과 실행(execute_step)을 분리해 LangGraph 노드가 각각 호출합니다.
 거부·실패·타임아웃도 모두 query_runs 에 남깁니다.
 """
 
@@ -85,28 +85,34 @@ def _record(
     return run
 
 
-def run_sql(
-    db: Session,
-    reader: Engine,
-    user: User,
-    workspace_id: uuid.UUID,
-    sql: str,
-    question: str | None = None,
-) -> QueryOutcome:
-    ws, _ = workspace_service.get_workspace(db, user, workspace_id)  # 비멤버는 404
-    settings = get_settings()
+def validate_step(
+    db: Session, ws_id: uuid.UUID, user: User, sql: str, question: str | None = None
+) -> ValidatedSql:
+    """검증만 수행. 거부되면 query_runs 에 기록하고 AppError(422)."""
     started = time.perf_counter()
-    common = dict(workspace_id=ws.id, user_id=user.id, question=question, submitted_sql=sql)
-
     try:
-        validated = validate_sql(sql, build_policy(db, ws.id), settings.query_max_rows)
+        return validate_sql(sql, build_policy(db, ws_id), get_settings().query_max_rows)
     except SqlValidationError as e:
         _record(
-            db, **common, status=STATUS_REJECTED, started=started,
-            error_code=e.code, error_message=e.message,
+            db, workspace_id=ws_id, user_id=user.id, question=question, submitted_sql=sql,
+            status=STATUS_REJECTED, started=started, error_code=e.code, error_message=e.message,
         )  # fmt: skip
         raise AppError(422, e.code, e.message) from None
 
+
+def execute_step(
+    db: Session,
+    reader: Engine,
+    ws_id: uuid.UUID,
+    user: User,
+    sql: str,
+    validated: ValidatedSql,
+    question: str | None = None,
+) -> QueryOutcome:
+    """검증을 통과한 SQL 을 읽기 전용 엔진으로 실행하고 기록."""
+    settings = get_settings()
+    started = time.perf_counter()
+    common = dict(workspace_id=ws_id, user_id=user.id, question=question, submitted_sql=sql)
     try:
         result = sql_executor.execute(
             reader, validated, settings.query_max_rows, settings.query_timeout_ms
@@ -130,3 +136,16 @@ def run_sql(
         executed_sql=validated.sql,
         duration_ms=result.duration_ms,
     )
+
+
+def run_sql(
+    db: Session,
+    reader: Engine,
+    user: User,
+    workspace_id: uuid.UUID,
+    sql: str,
+    question: str | None = None,
+) -> QueryOutcome:
+    ws, _ = workspace_service.get_workspace(db, user, workspace_id)  # 비멤버는 404
+    validated = validate_step(db, ws.id, user, sql, question)
+    return execute_step(db, reader, ws.id, user, sql, validated, question)

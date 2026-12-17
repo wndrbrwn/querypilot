@@ -550,6 +550,7 @@ querypilot/
 | **F** | SQL 안전성·실행 엔진 (`query_reader` 롤, SQLGlot 검증기, 실행기, `query_runs`, ADR 0005) | **구현·검증됨** (pytest 281개 통과, 2026-12-17). 사용자가 "추천대로"로 승인 → 함수 정책은 **화이트리스트**, `sqlglot` 추가. HTTP API 는 배치 G. 결정·한계는 ADR 0005 |
 | **G** | LLM 계층(`app/llm/`, OpenAI 호환 + Fake), `llm_calls`(0005), 스키마 컨텍스트, `POST .../query`, 자동 수정 1회, ADR 0006 | **구현·검증됨** (pytest 307개 통과, 2026-12-17). `openai` 승인됨. **실제 키 수동 스모크는 미실시**(사용자가 `.env` 의 `LLM_API_KEY` 설정 후 1회). 샘플 값은 프롬프트에 넣지 않음 |
 | **H** | 질문 화면(`/workspaces/:id/ask`), 사이드바 레이아웃, Linear 스타일 다크 테마 토큰 | **구현·검증됨** (vitest 16, build 통과, 브라우저로 질문·데이터 화면 확인. 질문 실행은 LLM 키 없어 미확인) |
+| **I** | Phase 4 전반: LangGraph 워크플로(intent/generate/validate/execute/analyze), 재시도 최대 2회 수정, 인사이트, `agent_runs`/`agent_steps`(0006), ADR 0007, `langgraph` 승인됨 | **구현·검증됨** (pytest 313, vitest 16, build 통과, 2026-12-17). 복합 질문 분해는 배치 J. 실제 키 스모크 미실시 |
 
 > 2026-12-17 기준 B~E와 Phase 2 마무리는 모두 커밋·푸시됐다. 위 표의 "검증됨"은 실제 실행 결과다.
 > 설계안 요지: 롤은 앱 기동 시 멱등 코드로 생성(`ALTER DEFAULT PRIVILEGES`), AI SQL은 reader 엔진으로만 실행, 검증기는 파싱→단일 문장→SELECT만→테이블·컬럼 허용 목록→위험 함수→LIMIT 재작성, 기본값은 행 1,000·실행 10초·연결 10. 이번 배치는 내부 서비스 함수까지만 만들고 HTTP API는 배치 G에서 붙인다.
@@ -617,7 +618,7 @@ querypilot/
 
 ### 4-4. 문서 규칙
 
-- **ADR**: `docs/adr/NNNN-kebab-title.md`, 번호 순차 증가(현재 0001~0006 → 다음은 **0007**). 구성은 `결정` / `한계`(필요 시 `결과`). 보안·아키텍처에 영향을 주는 결정은 구현과 **같은 커밋**에 ADR을 남긴다.
+- **ADR**: `docs/adr/NNNN-kebab-title.md`, 번호 순차 증가(현재 0001~0007 → 다음은 **0008**). 구성은 `결정` / `한계`(필요 시 `결과`). 보안·아키텍처에 영향을 주는 결정은 구현과 **같은 커밋**에 ADR을 남긴다.
 - **API 변경**은 같은 커밋에서 `docs/api.md`(메서드, 경로, 설명, 성공 코드, 주요 오류 코드)를 갱신한다.
 - 구조 변경은 `docs/architecture.md`, 보안 정책 변경은 `docs/security.md`에 반영한다.
 - 한계/미완료는 숨기지 않고 ADR의 `한계`나 보고의 "남은 문제"에 적는다.

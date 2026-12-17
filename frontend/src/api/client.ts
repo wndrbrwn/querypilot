@@ -17,6 +17,9 @@ export interface AskResult {
   columns: string[];
   rows: unknown[][];
   truncated: boolean;
+  intent: string | null;
+  insight: string | null;
+  agent_run_id: string;
   run_id: string | null;
   duration_ms: number | null;
   attempts: number;

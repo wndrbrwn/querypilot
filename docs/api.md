@@ -26,6 +26,6 @@
 ## Text-to-SQL
 | Method | Path | 설명 | 성공 | 주요 오류 |
 |---|---|---|---|---|
-| POST | /api/v1/workspaces/{id}/query | 본문 `{"question"}`(1~500자). LLM 이 SQL 생성 → 검증 → 읽기 전용 실행. 모호하면 `clarification` 만 반환(SQL 실행 없음). 검증·실행 오류 시 오류를 LLM 에 알려 **최대 1회** 자동 수정(`attempts`≤2). owner/editor | 200 | 403, 404, 409 NO_DATA_SOURCE, 422 (검증 거부 코드 / QUESTION 검증), 400 실행 오류, 502 LLM_FAILED / LLM_BAD_OUTPUT, 503 LLM_NOT_CONFIGURED, 504 LLM_TIMEOUT / 쿼리 타임아웃 |
+| POST | /api/v1/workspaces/{id}/query | 본문 `{"question"}`(1~500자). LangGraph 워크플로: 의도 분석 → SQL 생성 → 검증 → 읽기 전용 실행 → 인사이트. 모호하면 `clarification` 만 반환. 검증·실행 오류 시 오류를 LLM 에 알려 **최대 2회 수정**(`attempts`≤3). owner/editor | 200 | 403, 404, 409 NO_DATA_SOURCE, 422 (검증 거부 코드 / AGENT_STEP_LIMIT), 400 실행 오류, 502 LLM_FAILED / LLM_BAD_OUTPUT, 503 LLM_NOT_CONFIGURED, 504 LLM_TIMEOUT / 쿼리 타임아웃 |
 
-응답: `question, explanation, clarification, sql(실제 실행된 SQL), columns, rows, truncated, run_id, duration_ms, attempts`
+응답: `question, explanation, clarification, sql(실제 실행된 SQL), columns, rows, truncated, run_id, duration_ms, attempts, intent, insight(실패 시 null), agent_run_id`

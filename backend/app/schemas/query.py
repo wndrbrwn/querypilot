@@ -26,3 +26,6 @@ class AskResponse(BaseModel):
     run_id: str | None
     duration_ms: int | None
     attempts: int
+    intent: str | None
+    insight: str | None
+    agent_run_id: str
