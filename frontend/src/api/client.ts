@@ -4,6 +4,10 @@ type Schemas = components["schemas"];
 export type User = Schemas["UserResponse"];
 export type Workspace = Schemas["WorkspaceResponse"];
 export type Credentials = Schemas["RegisterRequest"];
+export type DataSource = Schemas["DataSourceResponse"];
+export type TableInfo = Schemas["TableResponse"];
+export type ColumnInfo = Schemas["ColumnResponse"];
+export type Preview = Schemas["PreviewResponse"];
 
 export class ApiError extends Error {
   status: number;
@@ -47,8 +51,15 @@ export const api = {
   login: (body: Credentials) => request<User>("POST", "/auth/login", body),
   logout: () => request<void>("POST", "/auth/logout"),
   me: () => request<User>("GET", "/auth/me"),
+  getWorkspace: (id: string) => request<Workspace>("GET", `/workspaces/${id}`),
   listWorkspaces: () => request<Workspace[]>("GET", "/workspaces"),
   createWorkspace: (name: string) => request<Workspace>("POST", "/workspaces", { name }),
   renameWorkspace: (id: string, name: string) =>
     request<Workspace>("PATCH", `/workspaces/${id}`, { name }),
+  listDataSources: (workspaceId: string) =>
+    request<DataSource[]>("GET", `/workspaces/${workspaceId}/data-sources`),
+  loadSample: (workspaceId: string) =>
+    request<DataSource>("POST", `/workspaces/${workspaceId}/data-sources/sample`),
+  previewTable: (workspaceId: string, tableId: string, limit = 20) =>
+    request<Preview>("GET", `/workspaces/${workspaceId}/tables/${tableId}/preview?limit=${limit}`),
 };

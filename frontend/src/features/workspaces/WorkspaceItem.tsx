@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 
 import type { Workspace } from "../../api/client";
 import { Button } from "../../components/ui/button";
@@ -40,7 +41,9 @@ export function WorkspaceItem({ workspace }: { workspace: Workspace }) {
             </Button>
           </div>
         ) : (
-          <p className="truncate font-medium">{workspace.name}</p>
+          <Link to={`/workspaces/${workspace.id}`} className="block truncate font-medium hover:underline">
+            {workspace.name}
+          </Link>
         )}
         {rename.error && (
           <p role="alert" className="mt-1 text-sm text-red-600">

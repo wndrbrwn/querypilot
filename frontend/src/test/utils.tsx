@@ -28,3 +28,10 @@ export function stubFetch(...responses: Response[]) {
   vi.stubGlobal("fetch", fn);
   return fn;
 }
+
+/** URL/메서드별로 응답을 돌려주는 fetch 스텁. 호출 때마다 새 Response 를 만들어야 하므로 핸들러가 직접 생성합니다. */
+export function stubFetchRoutes(handler: (url: string, init?: RequestInit) => Response) {
+  const fn = vi.fn((url: string, init?: RequestInit) => Promise.resolve(handler(url, init)));
+  vi.stubGlobal("fetch", fn);
+  return fn;
+}
