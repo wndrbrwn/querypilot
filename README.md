@@ -74,7 +74,7 @@ flowchart LR
   APP --> RD[(Redis)]
 ```
 
-자세한 설계: [architecture](docs/architecture.md) · [security](docs/security.md) · [API](docs/api.md) · [아키텍처 리뷰](docs/architecture-review.md) · [면접 노트](docs/interview.md) · [시연 시나리오](docs/demo-script.md) · [AWS 배포](docs/deploy-aws.md)
+자세한 설계: [architecture](docs/architecture.md) · [security](docs/security.md) · [API](docs/api.md) · [아키텍처 리뷰](docs/architecture-review.md) · [면접 노트](docs/interview.md) · [시연 시나리오](docs/demo-script.md) · [부하 테스트](docs/performance.md) · [AWS 배포](docs/deploy-aws.md)
 
 ## 빠른 시작 (Windows, PowerShell)
 

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings, get_settings
 from app.core.errors import AppError
 from app.core.security import decode_claims
-from app.db.session import get_analytics_engine, get_db
+from app.db.session import get_analytics_engine, get_db, release_connection
 from app.models.user import User
 from app.repositories import user_repository
 from app.services import auth_service
@@ -38,6 +38,7 @@ def get_current_session(
     user = user_repository.get_by_id(db, user_id)
     if user is None or not user.is_active:
         raise _not_authenticated()
+    release_connection(db)  # 본문 스레드를 기다리는 동안 연결을 잡지 않게
     return user, session_id
 
 

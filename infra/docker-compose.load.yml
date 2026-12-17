@@ -1,0 +1,9 @@
+# 부하 테스트 전용 오버라이드(docker-compose.yml + docker-compose.e2e.yml 위에 얹는다).
+# LLM 스텁이 호출마다 1초 지연(실제 모델 흉내), 레이트리밋은 끈다(한 IP·한 계정으로 동시 요청을 보내기 때문).
+services:
+  llm-stub:
+    environment:
+      STUB_DELAY_MS: "1000"
+  backend:
+    environment:
+      RATE_LIMIT_ENABLED: "false"

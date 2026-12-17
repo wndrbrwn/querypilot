@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import AppError
+from app.db.session import release_connection
 from app.llm.base import LLMError, LLMMessage, LLMProvider
 from app.models.llm_call import STATUS_ERROR, STATUS_SUCCESS, LLMCall
 from app.models.user import User
@@ -55,6 +56,7 @@ def call_json(
         agent_run_id=agent_run_id,
         digest=hashlib.sha256(joined.encode()).hexdigest(),
     )  # fmt: skip
+    release_connection(db)
     try:
         result = provider.complete_json(messages)
     except LLMError as e:

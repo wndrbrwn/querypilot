@@ -15,22 +15,25 @@ http
     let body = "";
     req.on("data", (c) => (body += c));
     req.on("end", () => {
-      if (req.method !== "POST" || !req.url.endsWith("/chat/completions")) {
-        res.writeHead(404).end();
-        return;
-      }
-      const system = JSON.parse(body).messages?.[0]?.content ?? "";
-      res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(
-        JSON.stringify({
-          id: "stub-1",
-          object: "chat.completion",
-          created: 0,
-          model: "stub",
-          choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: JSON.stringify(content(system)) } }],
-          usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
-        }),
-      );
+      const delay = Number(process.env.STUB_DELAY_MS || 0); // 부하 테스트용 LLM 지연 흉내(기본 0)
+      setTimeout(() => {
+        if (req.method !== "POST" || !req.url.endsWith("/chat/completions")) {
+          res.writeHead(404).end();
+          return;
+        }
+        const system = JSON.parse(body).messages?.[0]?.content ?? "";
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(
+          JSON.stringify({
+            id: "stub-1",
+            object: "chat.completion",
+            created: 0,
+            model: "stub",
+            choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content: JSON.stringify(content(system)) } }],
+            usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
+          }),
+        );
+      }, delay);
     });
   })
   .listen(4010, "0.0.0.0", () => console.log("llm stub on :4010"));
