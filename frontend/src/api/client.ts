@@ -8,83 +8,16 @@ export type DataSource = Schemas["DataSourceResponse"];
 export type TableInfo = Schemas["TableResponse"];
 export type ColumnInfo = Schemas["ColumnResponse"];
 export type Preview = Schemas["PreviewResponse"];
+export type AskResult = Schemas["AskResponse"];
+export type ChartSpec = Schemas["ChartSpec"];
+export type AnalysisItem = Schemas["AnalysisItem"];
+export type AnalysisList = Schemas["AnalysisList"];
+export type AnalysisResult = Schemas["ResultResponse"];
+export type DashboardSummary = Schemas["DashboardSummary"];
+export type DashboardItem = Schemas["DashboardItemResponse"];
+export type DashboardDetail = Schemas["DashboardDetail"];
+export type ReportSummary = Schemas["ReportSummary"];
 
-export interface AskResult {
-  question: string;
-  explanation: string;
-  clarification: string | null;
-  sql: string | null;
-  columns: string[];
-  rows: unknown[][];
-  truncated: boolean;
-  intent: string | null;
-  insight: string | null;
-  chart_spec: ChartSpec | null;
-  agent_run_id: string;
-  run_id: string | null;
-  duration_ms: number | null;
-  attempts: number;
-}
-
-
-export interface ChartSpec {
-  type: "bar" | "line" | "pie" | "table";
-  x: string | null;
-  y: string[];
-}
-
-export interface AnalysisItem {
-  id: string;
-  question: string;
-  status: "success" | "clarification" | "failed";
-  intent: string | null;
-  sql: string | null;
-  row_count: number | null;
-  insight: string | null;
-  chart_spec: ChartSpec | null;
-  is_favorite: boolean;
-  error_code: string | null;
-  created_at: string;
-}
-
-export interface AnalysisList {
-  items: AnalysisItem[];
-  total: number;
-}
-
-export interface AnalysisResult {
-  columns: string[];
-  rows: unknown[][];
-  truncated: boolean;
-  duration_ms: number;
-  chart_spec: ChartSpec | null;
-}
-
-export interface DashboardSummary {
-  id: string;
-  name: string;
-  item_count: number;
-  created_at: string;
-}
-
-export interface DashboardItem {
-  id: string;
-  position: number;
-  analysis: AnalysisItem | null;
-}
-
-export interface DashboardDetail {
-  id: string;
-  name: string;
-  items: DashboardItem[];
-}
-
-export interface ReportSummary {
-  id: string;
-  title: string;
-  item_count: number;
-  created_at: string;
-}
 export class ApiError extends Error {
   status: number;
   code: string;

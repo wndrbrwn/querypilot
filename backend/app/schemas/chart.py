@@ -1,10 +1,13 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class ChartSpec(BaseModel):
     """차트 설정. 화면에 그리기 전에 항상 이 스키마로 검증합니다 (지침 4-F)."""
+
+    # 응답 스키마에서 기본값 있는 필드도 required 로 표시 → 생성되는 프론트 타입이 optional 이 되지 않게
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
 
     type: Literal["bar", "line", "pie", "table"]
     x: str | None = None
