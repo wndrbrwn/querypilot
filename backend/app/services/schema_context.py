@@ -9,13 +9,16 @@ import uuid
 
 from sqlalchemy.orm import Session
 
+from app.models.data_source import DataSource
 from app.repositories import data_repository
 
 
-def build_schema_context(db: Session, workspace_id: uuid.UUID, with_values: bool = True) -> str | None:
+def build_schema_context(
+    db: Session, workspace_id: uuid.UUID, with_values: bool = True, sources: list[DataSource] | None = None
+) -> str | None:
     """데이터가 없으면 None. 테이블명은 schema 없이 씁니다 (검증기가 Workspace schema 로 고정)."""
     lines: list[str] = []
-    for source in data_repository.list_sources(db, workspace_id):
+    for source in sources if sources is not None else data_repository.list_sources(db, workspace_id):
         for table in source.tables:
             lines.append(f"TABLE {table.physical_name}  -- {table.row_count} rows")
             for c in table.columns:
@@ -26,10 +29,12 @@ def build_schema_context(db: Session, workspace_id: uuid.UUID, with_values: bool
     return "\n".join(lines) if lines else None
 
 
-def sensitive_columns(db: Session, workspace_id: uuid.UUID) -> frozenset[str]:
+def sensitive_columns(
+    db: Session, workspace_id: uuid.UUID, sources: list[DataSource] | None = None
+) -> frozenset[str]:
     return frozenset(
         c.name.lower()
-        for s in data_repository.list_sources(db, workspace_id)
+        for s in (sources if sources is not None else data_repository.list_sources(db, workspace_id))
         for t in s.tables
         for c in t.columns
         if c.is_sensitive

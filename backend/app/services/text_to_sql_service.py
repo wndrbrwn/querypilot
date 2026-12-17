@@ -31,6 +31,7 @@ from app.models.agent_run import (
 )
 from app.models.llm_call import LLMCall
 from app.models.user import User
+from app.repositories import data_repository
 from app.services import query_service, value_samples, workspace_service
 from app.services.data_service import require_writer
 from app.services.schema_context import build_schema_context, sensitive_columns
@@ -78,8 +79,11 @@ def answer_question(
     require_writer(role)  # LLM 비용이 드는 기능이므로 owner/editor 만
     check_daily_token_budget(db, user)
     value_samples.ensure_value_samples(db, reader, ws.id)
-    schema_ctx = build_schema_context(db, ws.id)
-    intent_ctx = build_schema_context(db, ws.id, with_values=False)  # 값 목록은 의도 분류를 흐트러뜨림(ADR 0013)
+    # 메타데이터를 한 번만 읽어 세 곳에 쓴다(질문 1건에 같은 조회를 여러 번 하던 것 정리, docs/performance.md)
+    sources = data_repository.list_sources(db, ws.id)
+    schema_ctx = build_schema_context(db, ws.id, sources=sources)
+    intent_ctx = build_schema_context(db, ws.id, with_values=False, sources=sources)  # 값 목록은 의도 분류를 흐트러뜨림(ADR 0013)
+    sensitive = sensitive_columns(db, ws.id, sources=sources)
     if schema_ctx is None:
         raise AppError(409, "NO_DATA_SOURCE", "먼저 데이터 소스를 추가해 주세요.")
 
@@ -91,7 +95,7 @@ def answer_question(
     ctx = AgentContext(
         db=db, reader=reader, provider=provider, user=user, ws_id=ws.id, run_id=run.id,
         question=question, schema_ctx=schema_ctx, intent_schema_ctx=intent_ctx,
-        sensitive_columns=sensitive_columns(db, ws.id),
+        sensitive_columns=sensitive,
     )  # fmt: skip
 
     def finish(status: str, error_code: str | None = None, state: dict | None = None) -> None:
@@ -115,7 +119,7 @@ def answer_question(
         "attempt": 0,
     }
     try:
-        state = build_graph(ctx).invoke(initial, {"recursion_limit": RECURSION_LIMIT})
+        state = build_graph().invoke(initial, {"recursion_limit": RECURSION_LIMIT, "configurable": {"ctx": ctx}})
     except GraphRecursionError:
         finish(RUN_FAILED, "AGENT_STEP_LIMIT")
         raise AppError(422, "AGENT_STEP_LIMIT", "분석 단계 수 한도를 초과했습니다.") from None

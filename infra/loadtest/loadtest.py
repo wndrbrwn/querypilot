@@ -2,7 +2,8 @@
 
 실행(PowerShell, 저장소 루트):
   docker compose --env-file .env -f infra/docker-compose.yml -f infra/docker-compose.e2e.yml -f infra/docker-compose.load.yml up -d backend llm-stub
-  Get-Content infra/loadtest/loadtest.py | docker compose --env-file .env -f infra/docker-compose.yml exec -T backend python - 1 10 30 60
+  # 부하 생성기는 백엔드와 CPU 를 나눠 쓰지 않도록 별도 컨테이너에서 실행한다
+  Get-Content infra/loadtest/loadtest.py | docker run --rm -i --network querypilot_default -e LOADTEST_BASE=http://backend:8000 querypilot-backend python - 1 30 100 200
   (끝나면 npm run e2e:down 과 같은 방식으로 backend 를 원래 설정으로 다시 띄운다)
 인자: 동시 요청 수 목록. 각 단계는 동시 요청 수만큼의 질문을 한꺼번에 보내고 지연·처리량·오류를 잰다.
 """
@@ -15,7 +16,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 
-BASE = "http://localhost:8000/api/v1"
+import os
+
+BASE = os.environ.get("LOADTEST_BASE", "http://localhost:8000") + "/api/v1"
 QUESTION = "지역별 고객 수를 보여 주세요."
 
 
