@@ -70,7 +70,7 @@ def _clean_databases(_prepare_database):
         conn.execute(
             text(
                 "TRUNCATE users, workspaces, workspace_members, "
-                "data_sources, source_tables, source_columns CASCADE"
+                "data_sources, source_tables, source_columns, uploads CASCADE"
             )
         )
     _drop_workspace_schemas()

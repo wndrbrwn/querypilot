@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     login_max_attempts: int = 5
     login_lockout_minutes: int = 15
 
+    # 업로드
+    max_upload_bytes: int = 10 * 1024 * 1024
+
     @field_validator("jwt_secret_key")
     @classmethod
     def _check_jwt_secret(cls, v: SecretStr) -> SecretStr:

@@ -26,7 +26,8 @@ def test_logical_type_mapping():
 
 def test_quote_ident_rejects_injection():
     assert quote_ident("ws_abc") == '"ws_abc"'
-    for bad in ['a"; DROP TABLE x;--', "Upper", "a b", "", "1abc", "x" * 64]:
+    assert quote_ident("매출_합계") == '"매출_합계"'
+    for bad in ['a"; DROP TABLE x;--', "Upper", "a b", "", "1abc", "x" * 64, "매" * 22, "a\x00b", "a-b"]:
         with pytest.raises(ValueError):
             quote_ident(bad)
 

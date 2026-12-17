@@ -28,22 +28,38 @@ function toApiError(status: number, data: unknown): ApiError {
   return new ApiError(status, "UNKNOWN_ERROR", "요청에 실패했습니다.");
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  let res: Response;
-  try {
-    res = await fetch(`/api/v1${path}`, {
-      method,
-      credentials: "include",
-      headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-    });
-  } catch {
-    throw new ApiError(0, "NETWORK_ERROR", "서버에 연결할 수 없습니다.");
-  }
+async function parse<T>(res: Response): Promise<T> {
   if (res.status === 204) return undefined as T;
   const data: unknown = await res.json().catch(() => null);
   if (!res.ok) throw toApiError(res.status, data);
   return data as T;
+}
+
+async function send(path: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(`/api/v1${path}`, { credentials: "include", ...init });
+  } catch {
+    throw new ApiError(0, "NETWORK_ERROR", "서버에 연결할 수 없습니다.");
+  }
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await send(path, {
+    method,
+    headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  return parse<T>(res);
+}
+
+/** 파일 바이트를 본문으로 그대로 전송합니다(multipart 아님). 파일명은 표시용 쿼리 파라미터. */
+async function uploadBytes<T>(path: string, file: File): Promise<T> {
+  const res = await send(`${path}?filename=${encodeURIComponent(file.name)}`, {
+    method: "POST",
+    headers: { "Content-Type": file.type || "application/octet-stream" },
+    body: file,
+  });
+  return parse<T>(res);
 }
 
 export const api = {
@@ -62,4 +78,8 @@ export const api = {
     request<DataSource>("POST", `/workspaces/${workspaceId}/data-sources/sample`),
   previewTable: (workspaceId: string, tableId: string, limit = 20) =>
     request<Preview>("GET", `/workspaces/${workspaceId}/tables/${tableId}/preview?limit=${limit}`),
+  uploadFile: (workspaceId: string, file: File) =>
+    uploadBytes<DataSource>(`/workspaces/${workspaceId}/data-sources/upload`, file),
+  deleteDataSource: (workspaceId: string, sourceId: string) =>
+    request<void>("DELETE", `/workspaces/${workspaceId}/data-sources/${sourceId}`),
 };
