@@ -2,8 +2,8 @@
 
 import time
 import uuid
-from datetime import datetime, timezone
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from langgraph.errors import GraphRecursionError
 from sqlalchemy import func, select
@@ -17,8 +17,8 @@ from app.agents.text_to_sql_graph import (
     build_graph,
     question_message,
 )
-from app.core.errors import AppError
 from app.core.config import get_settings
+from app.core.errors import AppError
 from app.llm.base import LLMMessage, LLMProvider
 from app.models.agent_run import (
     RUN_CLARIFICATION,
@@ -52,7 +52,7 @@ def check_daily_token_budget(db: Session, user: User) -> None:
     limit = get_settings().llm_daily_token_limit
     if limit <= 0:
         return
-    day_start = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    day_start = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
     used = db.scalar(
         select(func.coalesce(func.sum(LLMCall.input_tokens + LLMCall.output_tokens), 0)).where(
             LLMCall.user_id == user.id, LLMCall.created_at >= day_start

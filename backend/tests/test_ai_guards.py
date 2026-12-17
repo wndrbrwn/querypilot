@@ -1,7 +1,8 @@
+# ruff: noqa: F811  (pytest 픽스처를 다른 테스트 모듈에서 import 해 인자로 재사용)
 """AI 비용·인젝션 방어 테스트: 일일 토큰 상한, 질문 태그 탈출 무력화, 데이터 값 속 지시문."""
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -50,7 +51,7 @@ def test_daily_limit_allows_below_limit_and_ignores_yesterday(client, ws, use_pr
     monkeypatch.setattr(get_settings(), "llm_daily_token_limit", 1000)
     use_provider(reply("SELECT count(*) FROM orders"))
     user = db_session.scalar(select(User))
-    _add_usage(db_session, user, 5000, when=datetime.now(timezone.utc) - timedelta(days=1, minutes=1))
+    _add_usage(db_session, user, 5000, when=datetime.now(UTC) - timedelta(days=1, minutes=1))
     _add_usage(db_session, user, 500)
     assert ask(client, ws).status_code == 200  # 오늘 사용량 500 < 1000, 어제 5000 은 제외
 

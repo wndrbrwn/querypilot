@@ -19,11 +19,11 @@ os.environ["QUERY_READER_USER"] = "query_reader_test"
 os.environ["QUERY_READER_PASSWORD"] = "test-reader-password-" + "y" * 16
 
 import pytest  # noqa: E402
-from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import create_engine, text  # noqa: E402
 
+from alembic import command  # noqa: E402
 from app.core.config import get_settings  # noqa: E402
 from app.db.reader_role import ensure_query_reader  # noqa: E402
 from app.db.session import (  # noqa: E402

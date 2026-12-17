@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 
@@ -71,7 +71,7 @@ def test_lockout_and_recovery(client, db_session):
     assert locked.json()["error"]["code"] == "INVALID_CREDENTIALS"
 
     user = db_session.scalar(select(User))
-    user.locked_until = datetime.now(timezone.utc) - timedelta(minutes=1)
+    user.locked_until = datetime.now(UTC) - timedelta(minutes=1)
     db_session.commit()
     assert login(client).status_code == 200
 

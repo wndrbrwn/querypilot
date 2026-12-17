@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
@@ -36,7 +36,7 @@ def register(db: Session, email: str, password: str) -> User:
 
 
 def login(db: Session, email: str, password: str, settings: Settings) -> User:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     user = user_repository.get_by_email_for_update(db, email)
 
     # 없는 계정 / 비활성 / 잠금: 더미 해시 검증으로 응답 시간을 맞추고 동일한 오류 반환
@@ -63,7 +63,7 @@ def login(db: Session, email: str, password: str, settings: Settings) -> User:
 
 def start_session(db: Session, user: User, settings: Settings) -> str:
     """세션 행을 만들고 그 id 를 jti 로 가진 토큰을 발급한다. 만료된 이전 세션은 함께 정리한다."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     db.execute(delete(AuthSession).where(AuthSession.user_id == user.id, AuthSession.expires_at < now))
     session = AuthSession(
         user_id=user.id, expires_at=now + timedelta(minutes=settings.access_token_expire_minutes)
@@ -98,7 +98,7 @@ def revoke_all_sessions(db: Session, user_id: uuid.UUID) -> None:
 
 
 def find_valid_session(db: Session, session_id: uuid.UUID, user_id: uuid.UUID) -> bool:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     return (
         db.scalar(
             select(AuthSession.id).where(

@@ -4,9 +4,10 @@ pythonpath = ["."]
 cache_dir = "/tmp/.pytest_cache"
 
 [tool.ruff]
-line-length = 100
+line-length = 120
 target-version = "py312"
 cache-dir = "/tmp/.ruff_cache"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501"]  # 한국어 문자열·SQL 리터럴이 길어 줄 길이는 린트 대신 가독성 기준으로 관리

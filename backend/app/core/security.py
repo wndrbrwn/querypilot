@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
 from argon2 import PasswordHasher
@@ -35,7 +35,7 @@ def create_access_token(
     now: datetime | None = None,
     jti: uuid.UUID | None = None,
 ) -> str:
-    issued = now or datetime.now(timezone.utc)
+    issued = now or datetime.now(UTC)
     payload = {
         "sub": str(user_id),
         "iat": issued,
