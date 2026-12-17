@@ -49,6 +49,7 @@ def _cmd_run(args) -> int:
     if args.only:
         cases = [c for c in cases if c["category"] in args.only or c["id"] in args.only]
     settings = get_settings()
+    settings.llm_daily_token_limit = 0  # 평가 전용 계정이므로 일일 상한을 적용하지 않는다
     if args.provider == "oracle":
         answers = {
             c["question"]: {"sql": c.get("gold_sql") or c.get("oracle_sql"), "clarification": c.get("oracle_clarification")}

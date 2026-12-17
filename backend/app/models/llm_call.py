@@ -18,6 +18,7 @@ class LLMCall(Base):
     __table_args__ = (
         CheckConstraint("status IN ('success', 'error')", name="status_valid"),
         Index("ix_llm_calls_workspace_id_created_at", "workspace_id", "created_at"),
+        Index("ix_llm_calls_user_id_created_at", "user_id", "created_at"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)

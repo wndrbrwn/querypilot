@@ -7,6 +7,7 @@
 """
 
 import json
+import re
 import time
 import uuid
 from collections.abc import Callable
@@ -40,6 +41,15 @@ Respond with JSON only: {"intent": "clarify"|"simple"|"complex", "clarification"
 
 Schema:
 """
+
+_QUESTION_TAG = re.compile(r"<\s*/?\s*question\b[^>]*>", re.I)
+
+
+def question_message(question: str) -> LLMMessage:
+    """질문을 <question> 태그로 감싼다. 질문 안의 <question>/</question> 은 태그 탈출 시도이므로 무력화한다."""
+    safe = _QUESTION_TAG.sub("[question-tag]", question)
+    return LLMMessage("user", f"<question>\n{safe}\n</question>")
+
 
 SQL_PROMPT = """You are a PostgreSQL data analyst. Convert the user's question into ONE read-only SELECT query.
 Rules:
@@ -135,7 +145,7 @@ def build_graph(ctx: AgentContext):
             "intent",
             [
                 LLMMessage("system", INTENT_PROMPT + ctx.schema_ctx),
-                LLMMessage("user", f"<question>\n{ctx.question}\n</question>"),
+                question_message(ctx.question),
             ],
         )
         kind = data.get("intent")
