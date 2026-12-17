@@ -11,7 +11,7 @@ import argparse
 import json
 import secrets
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from app.core.config import get_settings
@@ -67,13 +67,13 @@ def _cmd_run(args) -> int:
             db, get_reader_engine(), provider, user, ws_id, cases,
             label=args.label or args.provider, model=model,
             repeat=args.repeat,
-            created_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            created_at=datetime.now(UTC).isoformat(timespec="seconds"),
         )  # fmt: skip
     finally:
         db.close()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    stem = f"{report.label}-{datetime.now(timezone.utc):%Y%m%d-%H%M%S}"
+    stem = f"{report.label}-{datetime.now(UTC):%Y%m%d-%H%M%S}"
     (out / f"{stem}.json").write_text(json.dumps(report.to_dict(), ensure_ascii=False, indent=2), encoding="utf-8")
     md = render_markdown(report)
     (out / f"{stem}.md").write_text(md, encoding="utf-8")

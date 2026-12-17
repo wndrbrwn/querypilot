@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import jwt
 
@@ -32,7 +32,7 @@ def test_token_roundtrip():
 
 
 def test_expired_token():
-    past = datetime.now(timezone.utc) - timedelta(hours=2)
+    past = datetime.now(UTC) - timedelta(hours=2)
     token = create_access_token(uuid.uuid4(), SECRET, 1, now=past)
     assert decode_access_token(token, SECRET) is None
 
@@ -43,7 +43,7 @@ def test_wrong_key():
 
 
 def test_alg_none_rejected():
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     payload = {"sub": str(uuid.uuid4()), "iat": now, "exp": now + timedelta(minutes=5)}
     token = jwt.encode(payload, None, algorithm="none")
     assert decode_access_token(token, SECRET) is None

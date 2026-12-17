@@ -224,7 +224,7 @@ def create_and_insert(conn: Connection, schema: str, table: PreparedTable) -> No
     binds = ", ".join(f":p{i}" for i in range(len(table.columns)))
     stmt = text(f"INSERT INTO {target} ({col_names}) VALUES ({binds})")
     rows = [
-        {f"p{i}": v for i, v in enumerate(row)} for row in zip(*(c.values for c in table.columns))
+        {f"p{i}": v for i, v in enumerate(row)} for row in zip(*(c.values for c in table.columns), strict=True)
     ]
     for start in range(0, len(rows), INSERT_CHUNK):
         conn.execute(stmt, rows[start : start + INSERT_CHUNK])

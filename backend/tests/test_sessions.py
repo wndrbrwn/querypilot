@@ -1,7 +1,7 @@
 """서버 측 세션 무효화 테스트."""
 
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select, update
 
@@ -100,7 +100,7 @@ def test_session_of_another_user_cannot_be_borrowed(client, client_factory, db_s
 
 def test_expired_session_row_is_rejected(client, db_session):
     signup(client)
-    db_session.execute(update(AuthSession).values(expires_at=datetime.now(timezone.utc) - timedelta(seconds=1)))
+    db_session.execute(update(AuthSession).values(expires_at=datetime.now(UTC) - timedelta(seconds=1)))
     db_session.commit()
     assert client.get("/api/v1/auth/me").status_code == 401
 
@@ -115,8 +115,8 @@ def test_deactivated_user_loses_access_immediately(client, db_session):
 def test_login_cleans_up_expired_sessions(client_factory, db_session):
     c = client_factory()
     signup(c)
-    db_session.execute(update(AuthSession).values(expires_at=datetime.now(timezone.utc) - timedelta(days=1)))
+    db_session.execute(update(AuthSession).values(expires_at=datetime.now(UTC) - timedelta(days=1)))
     db_session.commit()
     login(client_factory())
     rows = list(db_session.scalars(select(AuthSession)))
-    assert len(rows) == 1 and rows[0].expires_at > datetime.now(timezone.utc)
+    assert len(rows) == 1 and rows[0].expires_at > datetime.now(UTC)
