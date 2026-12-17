@@ -1,0 +1,77 @@
+# CI: 푸시·PR 마다 백엔드(린트+pytest, 실제 PostgreSQL/Redis)와 프론트(vitest+빌드)를 검사한다.
+# 비밀값은 쓰지 않는다. 테스트용 비밀번호는 CI 전용 더미 값이고, 실제 LLM 호출은 하지 않는다(Fake Provider).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: querypilot
+          POSTGRES_PASSWORD: ci-postgres-password
+          POSTGRES_DB: querypilot_app
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U querypilot -d querypilot_app"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      # conftest 가 DB 이름(_test)·JWT·reader 비밀번호·Redis DB(15)를 덮어쓴다. 여기서는 접속 정보만 준다.
+      POSTGRES_USER: querypilot
+      POSTGRES_PASSWORD: ci-postgres-password
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      REDIS_HOST: localhost
+      JWT_SECRET_KEY: ci-only-jwt-secret-not-used-anywhere-xxxxxxxx
+      QUERY_READER_PASSWORD: ci-only-reader-password
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.lock.txt
+      # 잠금 파일로 설치해 로컬·CI 버전을 일치시킨다
+      - run: pip install -r requirements.lock.txt
+      - run: ruff check app tests
+      - run: pytest -q -p no:cacheprovider
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
