@@ -17,8 +17,8 @@
    - 배치 D: `backend/app/models/data_source.py`, `backend/app/services/sample_data.py`
    - 배치 E: `backend/app/services/upload_service.py`, `backend/alembic/versions/0003_uploads.py`
 3. 인프라를 올리고 테스트를 전부 돌린다.
-   ```zsh
-   alias qp='docker compose --env-file .env -f infra/docker-compose.yml'
+   ```powershell
+   function qp { docker compose --env-file .env -f infra/docker-compose.yml @args }
    qp up --build -d
    qp exec backend alembic upgrade head
    qp exec backend pytest
@@ -420,7 +420,7 @@ querypilot/
 5. 오류가 발생하면 추측으로 코드를 바꾸지 않고 traceback과 실제 원인을 확인한다.
 6. 한 번에 너무 많은 기능을 만들지 않는다.
 7. 각 Phase가 끝날 때 테스트를 수행한다.
-8. MacBook 환경과 zsh 기준으로 명령어를 안내한다.
+8. Windows 환경과 PowerShell 기준으로 명령어를 안내한다.
 9. 요청하지 않은 기술이나 프레임워크를 임의로 추가하지 않는다.
 10. 기능뿐 아니라 유지보수성과 보안도 고려한다.
 
@@ -591,7 +591,7 @@ querypilot/
 3. 한 배치는 **독립적으로 검증 가능한 크기**로 자른다. 기능을 한 배치에 몰아넣지 않는다.
 4. 구현 → **전체 테스트 실행** → 실패 시 traceback 기반 수정 → 문서(ADR/api.md) 갱신 → 커밋 → 보고.
 5. **Phase가 끝날 때**는 전체 테스트와 수동 시나리오를 수행하고 Phase 보고서를 쓴다.
-6. 이전 세션의 방식(zip으로 전달, 사용자가 Mac에서 `unzip`·`pytest` 실행)은 **더 이상 쓰지 않는다.** 너는 저장소에서 직접 구현·실행·커밋한다. 사용자에게 명령어를 실행하라고 시키는 것은 사용자만 할 수 있는 일(계정·키·GitHub 설정 등)에 한정한다.
+6. 이전 세션의 방식(zip으로 전달, 사용자가 직접 `unzip`·`pytest` 실행)은 **더 이상 쓰지 않는다.** 너는 저장소에서 직접 구현·실행·커밋한다. 사용자에게 명령어를 실행하라고 시키는 것은 사용자만 할 수 있는 일(계정·키·GitHub 설정 등)에 한정한다.
 
 ### 4-2. 커밋 규칙
 
@@ -646,12 +646,12 @@ querypilot/
 
 - **목표**: QueryPilot을 **GitHub 취업 포트폴리오**로 쓰고 **AI Backend / LLM Engineer** 지원에 활용한다. 그래서 기술적 깊이, 보안, 평가, 문서화(ADR, README, 아키텍처 다이어그램), 면접 대비가 중요하다. 프로젝트 완성 후 전체 코드 아키텍처 리뷰와 면접 대비 질문을 진행해야 한다.
 - **경험 수준**: 코딩 경험이 많지 않다. AI가 구현을 주도하고, 사용자는 방향과 기능을 결정한다. 전문 용어는 필요할 때 한 줄로 풀어 쓴다.
-- **환경**: MacBook Air (Intel, x86_64), macOS 15.8.3, **zsh**. git 2.44.0, Docker 29.9.3 / Compose v5.7.0, Python 3.12.10, Node v26.15.0 / npm 11.21.3, Homebrew 설치됨. 프로젝트 경로 `~/projects/querypilot`, GitHub private 저장소 연결됨.
-  - **두 번째 컴퓨터: Windows.** 명령은 PowerShell 기준으로 안내한다. 클론 후 `.env`를 새로 만든다(`copy .env.example .env`, `JWT_SECRET_KEY`는 `-join ((1..32)|%{'{0:x2}' -f (Get-Random -Max 256)})`로 생성). `qp` 별칭 대신 `function qp { docker compose --env-file .env -f infra/docker-compose.yml @args }`. 줄바꿈은 `.gitattributes`로 LF 고정(init 쉘 스크립트가 CRLF면 컨테이너에서 실패). 개발 DB 데이터는 기기마다 따로다.
-  - Intel Mac이므로 Docker 이미지는 amd64 기준. 터미널 세션마다 `alias qp='docker compose --env-file .env -f infra/docker-compose.yml'`를 쓴다 (`qp exec backend ...`로 컨테이너 안에서 실행).
+- **환경**: **Windows 10, PowerShell**. Docker 29.9.3 (Docker Desktop), 프로젝트 경로 `C:\Users\영호\projects\querypilot`, GitHub private 저장소 연결됨. (이전에 쓰던 MacBook은 더 이상 쓰지 않는다. 명령은 PowerShell 기준으로 안내한다.)
+  - 클론 후 `.env`를 새로 만든다(`copy .env.example .env`, `JWT_SECRET_KEY`는 `-join ((1..32)|%{'{0:x2}' -f (Get-Random -Max 256)})`로 생성). 터미널 세션마다 `function qp { docker compose --env-file .env -f infra/docker-compose.yml @args }`를 쓴다 (`qp exec backend ...`로 컨테이너 안에서 실행). 줄바꿈은 `.gitattributes`로 LF 고정(init 쉘 스크립트가 CRLF면 컨테이너에서 실패).
+  - Git Bash의 `python`은 실제 실행기가 아니므로 파이썬 코드는 컨테이너(`qp exec backend ...`)에서 실행한다.
 - **외부 계정**: OpenAI API 키 보유 (`.env`에만 보관, 채팅·커밋 공유 금지). Phase 3부터 사용.
 - **주당 작업 시간**: **알려진 바 없음.** 이전 대화에서 사용자가 말한 적이 없다. 사용자가 이 항목을 채워 넣을 수 있게 비워 둔다 → `주당 작업 시간: ______` (사용자가 기입).
-- **소통 선호**: 설명 최소화, 코드·명령어 위주. 설계 결정은 이유와 대안 대비 장점을 짧게. 불필요한 기술은 제외. 명령어는 zsh 기준으로 그대로 복사해 쓸 수 있게 코드 블록으로. 작업이 끝나면 6개 항목 보고.
+- **소통 선호**: 설명 최소화, 코드·명령어 위주. 설계 결정은 이유와 대안 대비 장점을 짧게. 불필요한 기술은 제외. 명령어는 PowerShell 기준으로 그대로 복사해 쓸 수 있게 코드 블록으로. 작업이 끝나면 6개 항목 보고.
 - **진행 방식**: 사용자는 하루 단위로 결과를 따라간다. 한도가 다할 때까지 코딩해 두고 다음 날 확인하는 방식을 선호한다. 그래서 보고는 "자리에 돌아온 사람이 한 번에 파악할 수 있게" 쓴다.
 
 ---
@@ -662,9 +662,9 @@ querypilot/
 
 1. **이 파일을 저장소 루트에 `CLAUDE.md`로 저장하고 커밋**한다. Claude Code는 저장소만 보므로, 커밋되지 않은 로컬 변경은 Claude Code 세션에서 안 보일 수 있다.
 2. **배치 B~E가 저장소에 반영(커밋·푸시)됐는지 먼저 확인**한다. 배치 C·D·E는 파일을 받았어도 풀지 않았거나 일부만 덮어썼을 수 있다. 적용 순서는 D → E. 배치 C가 없다면 프론트 화면이 없는 상태다.
-3. **`.env`가 커밋되지 않았는지** 확인한다 (`git status`, `git ls-files | grep -n '^\.env$'`가 비어야 함). OpenAI 키는 `.env`에만 둔다.
-4. `.env`에 `JWT_SECRET_KEY`(32자 이상)가 있어야 서버가 뜬다. 없으면: `printf '\nJWT_SECRET_KEY=%s\n' "$(openssl rand -hex 32)" >> .env`
-   - 배치 F 부터 **`QUERY_READER_PASSWORD`(16자 이상, `change-me*` 불가)도 필수**다. 없으면 서버·compose 가 뜨지 않는다. 생성: `printf '\nQUERY_READER_PASSWORD=%s\n' "$(openssl rand -hex 24)" >> .env` (PowerShell: `-join ((1..24)|%{'{0:x2}' -f (Get-Random -Max 256)})`). 다른 컴퓨터에서도 `.env` 에 추가해야 한다.
+3. **`.env`가 커밋되지 않았는지** 확인한다 (`git status`, `git ls-files | Select-String '^\.env$'`가 비어야 함). OpenAI 키는 `.env`에만 둔다.
+4. `.env`에 `JWT_SECRET_KEY`(32자 이상)가 있어야 서버가 뜬다. 없으면: `Add-Content .env ("`nJWT_SECRET_KEY=" + -join ((1..32)|%{'{0:x2}' -f (Get-Random -Max 256)}))`
+   - 배치 F 부터 **`QUERY_READER_PASSWORD`(16자 이상, `change-me*` 불가)도 필수**다. 없으면 서버·compose 가 뜨지 않는다. 생성: `Add-Content .env ("`nQUERY_READER_PASSWORD=" + -join ((1..24)|%{'{0:x2}' -f (Get-Random -Max 256)}))`. 다른 컴퓨터에서도 `.env` 에 추가해야 한다.
 5. **Docker Desktop이 켜져 있어야** 테스트(실제 PostgreSQL)가 돈다. Claude Code가 `docker compose`를 실행할 권한을 허용해야 한다.
 6. 배치 D·E에서 **pandas / openpyxl / defusedxml이 추가**됐다. backend 이미지를 `--build`로 다시 만들어야 한다.
 7. **GitHub 커밋 이메일**: 공개 이메일 노출을 막으려면 GitHub noreply 주소로 `git config user.email`을 설정한다(미확인 항목).
