@@ -3,7 +3,7 @@
 자연어로 질문하면 AI가 데이터 스키마를 이해하고 **SQL을 생성 → 검증 → 읽기 전용으로 실행**한 뒤, 표·차트·인사이트로 돌려주는 AI 데이터 분석 플랫폼입니다.
 핵심은 "AI가 만든 SQL을 신뢰하지 않는 것"입니다. 검증기·읽기 전용 DB 롤·실행 제한이 LLM과 독립된 코드로 겹겹이 막고, 평가 데이터셋으로 정확도와 차단률을 측정합니다.
 
-> 상태: Phase 6 진행 중 (평가·고도화). 세부 진행은 [CLAUDE.md](CLAUDE.md) 3장, 결정 기록은 [docs/adr](docs/adr/).
+> 상태: Phase 7 진행 중 (CI·운영 이미지·보안 헤더 완료, AWS 배포 전). 세부 진행은 [CLAUDE.md](CLAUDE.md) 3장, 결정 기록은 [docs/adr](docs/adr/).
 
 ## 주요 기능
 
@@ -36,6 +36,43 @@ flowchart LR
 - **앱 DB와 분석 DB를 논리 분리**하고, AI가 만든 SQL은 `query_reader` 롤로만 분석 DB에서 실행합니다. 앱 DB(사용자·인증)에는 접속 자체가 불가능합니다. ([ADR 0001](docs/adr/0001-separate-app-and-analytics-db.md), [0005](docs/adr/0005-sql-safety-and-execution.md))
 - 업로드·샘플 데이터는 Workspace별 schema(`ws_<uuid>`)에 적재되어, 같은 SQL 엔진으로 조회됩니다.
 - LLM 호출은 `app/llm/` 어댑터만 거치며, 모델·공급자는 환경변수로 교체합니다.
+
+### 질문 처리 워크플로 (LangGraph)
+
+```mermaid
+flowchart LR
+  Q([질문]) --> I[intent<br/>LLM]
+  I -->|모호| C([되묻기])
+  I --> G[generate<br/>LLM]
+  G -->|SQL 없음| C
+  G --> V[validate<br/>SQLGlot, 결정적]
+  V -->|거부| G
+  V --> E[execute<br/>query_reader, 결정적]
+  E -->|실행 오류| G
+  E --> VZ[visualize<br/>규칙 기반 차트]
+  VZ --> A[analyze<br/>LLM 인사이트]
+  A --> R([표·차트·인사이트])
+```
+
+SQL 생성은 최대 3회(최초 + 자동 수정 2회). 검증·실행 노드는 LLM 없이 동작하므로 모델이 속아도 안전 경로를 건너뛸 수 없습니다 ([ADR 0007](docs/adr/0007-langgraph-text-to-sql-workflow.md)).
+
+### 배포·CI
+
+```mermaid
+flowchart LR
+  subgraph CI[GitHub Actions]
+    B[backend<br/>ruff · pytest<br/>실제 PG·Redis] --> E2E[e2e<br/>Playwright + LLM 스텁]
+    F[frontend<br/>vitest · build] --> E2E
+    B --> IMG[image<br/>운영 이미지 스모크]
+    F --> IMG
+  end
+  subgraph RT[운영 컨테이너 · 비root]
+    APP[FastAPI<br/>API + 프론트 정적 파일<br/>보안 헤더 · /docs 비공개]
+  end
+  M[migrate<br/>alembic 1회] --> APP
+  APP --> PG[(PostgreSQL<br/>앱 DB · 분석 DB)]
+  APP --> RD[(Redis)]
+```
 
 자세한 설계: [architecture](docs/architecture.md) · [security](docs/security.md) · [API](docs/api.md)
 
@@ -101,7 +138,8 @@ qp exec backend python -m app.eval compare eval_reports/a.json eval_reports/b.js
 ```
 backend/   FastAPI · SQLAlchemy 2 · Alembic · LangGraph  (api → services → repositories → models)
 frontend/  React · TypeScript · Vite · Tailwind v4 · TanStack Query · Recharts · Vitest · Playwright
-infra/     Docker Compose (postgres, redis, backend)
+infra/     Docker Compose(개발·e2e·운영 확인), 운영 Dockerfile
+.github/   CI (backend · frontend · e2e · image)
 docs/      architecture · security · api · adr/ · eval/
 ```
 

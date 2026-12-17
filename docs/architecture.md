@@ -58,6 +58,8 @@ App DB                            Analytics DB
 
 ## 4. AI Agent Workflow (LangGraph)
 
+> 아래는 Phase 0 설계안이다. **실제 구현된 그래프**는 `intent → generate → validate → execute → visualize → analyze` 6개 노드이며 README 의 다이어그램과 5장 "구현 현황"(ADR 0007)이 정본이다. SSE 진행 스트리밍·Query Planning 노드는 구현하지 않았다.
+
 ```
 Question → 1.Intent Analysis ──(모호)──► Clarify (사용자에게 질문, 중단/재개)
         → 2.Schema Retrieval → 3.Query Planning
@@ -141,4 +143,10 @@ querypilot/
 - **세션·레이트리밋·E2E(M)**: `auth_sessions`(jti) 서버 측 폐기, Redis 고정 윈도 레이트리밋, Playwright 3개(LLM 은 결정적 스텁). (ADR 0010)
 - **평가(N)**: `app/eval/` 53문항 데이터셋·러너·CLI. 파이프라인 전체를 통과시켜 결과 집합 일치로 채점하고 위험 요청 차단률을 측정한다. 구현 중 검증기의 AND/OR 오거부 버그를 발견·수정했다. (ADR 0011)
 - **비용·인젝션 방어(O)**: 사용자별 UTC 일일 토큰 상한(`llm_calls` 합산), 질문 태그 탈출 무력화. (ADR 0012)
-- **미구현/후속**: Langfuse 연동, 실제 모델 평가 결과, 복합 질문 분해, SSE 진행 스트리밍, 외부 PostgreSQL 연결, Workspace별 DB 롤 격리, AWS 배포(Phase 7). 운영 이미지·CI 는 ADR 0014.
+- **프롬프트 개선(P, 이후)**: 저카디널리티·비민감 컬럼 값 포함(ADR 0013), 오늘 날짜(UTC)·그룹 수 집계 규칙 추가. 실모델 정확도는 `docs/eval/` 참고(단일 실행은 편차가 큼).
+
+### 구현 현황: Phase 7 (배치 Q~S)
+- **CI(Q)**: GitHub Actions `backend`(실제 PostgreSQL·Redis 서비스, lock 설치, ruff, pytest) · `frontend`(vitest, build) · `e2e`(compose + LLM 스텁 + Playwright chromium) · `image`(운영 이미지 스모크). 비밀값 없이 CI 전용 더미 값만 사용.
+- **운영 이미지(R)**: `infra/Dockerfile` 3단계, 런타임 의존성만 lock 고정 설치, 비root. FastAPI 가 프론트 정적 빌드를 같은 origin 으로 서빙(쿠키·CSRF 모델 유지), production 에서 `/docs` 비활성화, 마이그레이션은 기동과 분리(`migrate` 1회). (ADR 0014)
+- **브라우저 보안·프록시(S)**: 모든 응답에 CSP·nosniff·X-Frame-Options 등, 운영 HSTS. `X-Forwarded-For` 는 `FORWARDED_ALLOW_IPS` 의 프록시만 신뢰. (ADR 0015)
+- **미구현/후속**: Langfuse 연동, 모델 2종 이상 비교, 복합 질문 분해, SSE 진행 스트리밍, 외부 PostgreSQL 연결, Workspace별 DB 롤 격리, AWS 배포.
