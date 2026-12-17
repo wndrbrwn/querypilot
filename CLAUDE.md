@@ -522,7 +522,7 @@ querypilot/
 2. **`httpx2` 경고**: `StarletteDeprecationWarning`(httpx → httpx2 권장). 동작 영향 없음. 설치 가능 여부 미확인(`qp exec backend pip install httpx2 --dry-run`을 반드시 `qp exec`로 실행).
 3. **Alembic `path_separator` 경고**: `alembic.ini`에 `path_separator = os` 추가로 해소 가능. 미처리.
 4. **`requirements.lock.txt` / `package-lock.json`과 Dockerfile의 lock 기반 전환** 시점 (지침 3장: 버전은 잠금 파일에 기록).
-5. **GitHub 커밋 이메일 공개 문제**: noreply 주소 사용 권장. 사용자가 설정했는지 미확인.
+5. ~~GitHub 커밋 이메일 공개 문제~~: 해결됨(2026-12-17). 이 저장소의 `user.email` 이 noreply 주소로 설정돼 있고 푸시가 통과한다. 새 컴퓨터에서는 클론 후 `git config user.email <숫자>+wndrbrwn@users.noreply.github.com` 을 다시 설정한다. 또 Windows 에서 `SSL certificate problem` 이 나면 `git config --global http.sslBackend schannel`.
 6. ~~분석 DB 계정~~: 배치 F 에서 `query_reader` 롤로 해결(AI SQL 전용 엔진). 적재·삭제·미리보기는 여전히 소유자 엔진. 남은 한계(Workspace 격리가 검증기 의존, 민감 컬럼 미차단)는 ADR 0005.
 7. **서버 측 세션 무효화** (Phase 5), **본격 레이트리밋(Redis)** (Phase 5~6), **운영 설정(`/docs` 비활성화 등)** (Phase 7).
 8. **LLM 실제 호출 테스트의 비용 처리**: 테스트는 기본적으로 Fake/mock Provider를 쓰고, 실제 OpenAI 호출은 별도 수동 스모크로만 한다는 방침을 제안한다. 사용자 확인 필요.
@@ -667,7 +667,7 @@ querypilot/
    - 배치 F 부터 **`QUERY_READER_PASSWORD`(16자 이상, `change-me*` 불가)도 필수**다. 없으면 서버·compose 가 뜨지 않는다. 생성: `Add-Content .env ("`nQUERY_READER_PASSWORD=" + -join ((1..24)|%{'{0:x2}' -f (Get-Random -Max 256)}))`. 다른 컴퓨터에서도 `.env` 에 추가해야 한다.
 5. **Docker Desktop이 켜져 있어야** 테스트(실제 PostgreSQL)가 돈다. Claude Code가 `docker compose`를 실행할 권한을 허용해야 한다.
 6. 배치 D·E에서 **pandas / openpyxl / defusedxml이 추가**됐다. backend 이미지를 `--build`로 다시 만들어야 한다.
-7. **GitHub 커밋 이메일**: 공개 이메일 노출을 막으려면 GitHub noreply 주소로 `git config user.email`을 설정한다(미확인 항목).
+7. **GitHub 커밋 이메일**: 공개 이메일 노출을 막으려면 GitHub noreply 주소로 `git config user.email`을 설정한다(이 저장소는 설정·검증 완료, 새 컴퓨터에서는 다시 설정).
 8. 기존 `PROGRESS.md`는 낡았다(배치 B 구현 전 기록). 이 문서로 대체해도 되는지 사용자가 결정한다.
 9. **빈칸**: 5장의 "주당 작업 시간"은 사용자가 채운다.
 10. Project 지침(1장)을 나중에 수정하면 이 파일의 1장도 같이 고친다. 두 곳이 어긋나면 사용자가 더 최근에 말한 쪽이 맞다.
