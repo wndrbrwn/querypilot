@@ -10,6 +10,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
+from app.agents.prompts import PROMPT_VERSION
 from app.agents.text_to_sql_graph import (
     RECURSION_LIMIT,
     SQL_PROMPT,
@@ -82,7 +83,8 @@ def answer_question(
     if schema_ctx is None:
         raise AppError(409, "NO_DATA_SOURCE", "먼저 데이터 소스를 추가해 주세요.")
 
-    run = AgentRun(workspace_id=ws.id, user_id=user.id, question=question, status=RUN_RUNNING)
+    run = AgentRun(workspace_id=ws.id, user_id=user.id, question=question, status=RUN_RUNNING,
+                   prompt_version=PROMPT_VERSION)  # fmt: skip
     db.add(run)
     db.commit()
     started = time.perf_counter()

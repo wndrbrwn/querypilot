@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 import pytest
 from sqlalchemy import func, select
 
+from app.agents.prompts import PROMPT_VERSION
 from app.agents.text_to_sql_graph import date_context
 from app.llm import get_llm_provider
 from app.llm.base import LLMError
@@ -73,6 +74,7 @@ def test_ask_success_records_everything(client, ws, use_provider, db_session):
         ("execute", "success"), ("visualize", "success"), ("analyze", "success"),
     ]  # fmt: skip
     run = db_session.scalar(select(AgentRun))
+    assert run.prompt_version == PROMPT_VERSION
     assert run.status == "success" and run.intent == "simple" and run.attempts == 1
     assert run.input_tokens == 300 and str(run.id) == body["agent_run_id"]
     purposes = sorted(c.purpose for c in db_session.scalars(select(LLMCall)))

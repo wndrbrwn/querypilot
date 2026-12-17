@@ -53,6 +53,7 @@ class AgentRun(Base):
     row_count: Mapped[int | None] = mapped_column(Integer)
     insight: Mapped[str | None] = mapped_column(Text)
     chart_spec: Mapped[dict | None] = mapped_column(JSON)
+    prompt_version: Mapped[str | None] = mapped_column(String(16))  # app/agents/prompts 내용 해시
     is_favorite: Mapped[bool] = mapped_column(Boolean, server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
