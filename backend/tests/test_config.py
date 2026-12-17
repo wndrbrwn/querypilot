@@ -82,3 +82,18 @@ def test_cookie_secure_only_in_production(monkeypatch):
     assert Settings().cookie_secure is False
     monkeypatch.setenv("APP_ENV", "production")
     assert Settings().cookie_secure is True
+
+
+def test_sslmode_is_applied_to_all_database_urls(monkeypatch):
+    _set_env(monkeypatch)
+    monkeypatch.setenv("POSTGRES_SSLMODE", "require")
+    monkeypatch.setenv("QUERY_READER_PASSWORD", "r" * 16)
+    s = Settings()
+    for url in (s.app_database_url, s.analytics_database_url, s.reader_database_url):
+        assert url.query == {"sslmode": "require"}
+
+
+def test_sslmode_defaults_to_driver_default(monkeypatch):
+    _set_env(monkeypatch)
+    monkeypatch.delenv("POSTGRES_SSLMODE", raising=False)
+    assert Settings().app_database_url.query == {}

@@ -165,3 +165,16 @@ jobs:
       - name: Logs on failure
         if: failure()
         run: docker compose --env-file .env -f infra/docker-compose.prod.yml logs --tail 200
+
+  terraform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v5
+      # AWS 자격증명 없이 문법·스키마만 검사한다(plan/apply 는 로컬에서 수동, ADR 0016)
+      - run: docker run --rm -v "$PWD:/w" -w /w hashicorp/terraform:1.11 fmt -check -recursive
+      - run: docker run --rm -v "$PWD:/w" -w /w hashicorp/terraform:1.11 init -backend=false -input=false
+      - run: docker run --rm -v "$PWD:/w" -w /w hashicorp/terraform:1.11 validate
