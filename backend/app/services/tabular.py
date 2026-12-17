@@ -87,7 +87,7 @@ def parse_xlsx(data: bytes) -> list[ParsedTable]:
             raise AppError(422, "TOO_MANY_SHEETS", f"시트는 최대 {MAX_SHEETS}개까지 업로드할 수 있습니다.")
         tables: list[ParsedTable] = []
         for sheet in sheet_names:
-            df = xf.parse(sheet, nrows=MAX_ROWS + 1, dtype_backend="numpy_nullable")
+            df = pd.read_excel(xf, sheet_name=sheet, nrows=MAX_ROWS + 1, dtype_backend="numpy_nullable")
             _check_limits(df)
             df = df.dropna(how="all").dropna(axis=1, how="all")
             if df.empty or df.shape[1] == 0:
