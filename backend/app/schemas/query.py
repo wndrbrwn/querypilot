@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -37,7 +37,7 @@ class AskResponse(BaseModel):
 class AnalysisItem(BaseModel):
     id: str
     question: str
-    status: str
+    status: Literal["success", "clarification", "failed"]
     intent: str | None
     sql: str | None
     row_count: int | None

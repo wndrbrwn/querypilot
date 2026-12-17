@@ -498,7 +498,7 @@ querypilot/
 - **테스트는 실제 PostgreSQL 사용**. 별도 DB `querypilot_test`(앱), `querypilot_analytics_test`(분석). **DB 이름이 `_test`로 끝나지 않으면 즉시 중단**하는 안전장치가 `tests/conftest.py`에 있다. 앱 import 전에 환경변수를 덮어쓰는 구조이므로 이 순서를 깨지 않는다.
 - **프론트**: Vite 개발 서버가 `/api`를 백엔드(8000)로 프록시 → same-origin이라 CORS 설정 불필요. 인증은 `credentials: "include"`.
 - **UI 컴포넌트**: 현재는 shadcn/ui 스타일의 `button`, `input`, `label`, `card`를 **직접 작성**(CLI 미사용, 설치 단계 단순화 목적). `class-variance-authority`, `clsx`, `tailwind-merge` 사용.
-- **API 타입**: 현재 `frontend/src/types/api.d.ts`는 수동 작성 임시본. `npm run gen:api`(openapi-typescript)로 자동 생성본으로 교체하는 것이 원래 계획이다.
+- **API 타입**: `frontend/src/types/api.d.ts` 는 `npm run gen:api`(openapi-typescript) 자동 생성본(배치 V). 백엔드 스키마를 바꾸면 백엔드를 띄운 뒤 `gen:api` 로 다시 생성해 커밋한다. CI backend job 이 생성본과 OpenAPI 불일치를 검사한다.
 
 ### 2-3. Phase 2 (배치 D~E)에서 확정
 
@@ -522,8 +522,8 @@ querypilot/
 
 1. ~~Linear 스타일 다크 테마~~: 배치 H 에서 적용됨(2026-12-17). `src/index.css` 의 `@theme` 의미 토큰(app/surface/line/fg/accent 등)만 사용하고 slate/indigo 직접 사용 금지. shadcn CLI 는 도입하지 않고 직접 작성 컴포넌트 유지.
 2. **`httpx2` 경고**: `StarletteDeprecationWarning`(httpx → httpx2 권장). 동작 영향 없음. 설치 가능 여부 미확인(`qp exec backend pip install httpx2 --dry-run`을 반드시 `qp exec`로 실행).
-3. **Alembic `path_separator` 경고**: `alembic.ini`에 `path_separator = os` 추가로 해소 가능. 미처리.
-4. **Dockerfile 의 lock 기반 전환** 시점. CI 는 배치 Q 부터 `requirements.lock.txt`·`npm ci` 로 설치한다(lock 은 `qp exec -T backend pip freeze --exclude-editable` 로 갱신; 새 패키지 추가 시 lock 도 같이 갱신하지 않으면 CI 가 깨진다).
+3. ~~Alembic `path_separator` 경고~~: 이미 `alembic.ini` 에 `path_separator = os` 반영됨(배치 V 에서 확인).
+4. ~~Dockerfile 의 lock 기반 전환~~: 배치 V 에서 개발 Dockerfile 도 `-c requirements.lock.txt` 로 설치. lock 은 `qp exec -T backend pip freeze --exclude-editable` 로 갱신; 새 패키지 추가 시 lock 도 같이 갱신하지 않으면 CI·이미지 빌드가 깨진다.
 5. ~~GitHub 커밋 이메일 공개 문제~~: 해결됨(2026-12-17). 이 저장소의 `user.email` 이 noreply 주소로 설정돼 있고 푸시가 통과한다. 새 컴퓨터에서는 클론 후 `git config user.email <숫자>+wndrbrwn@users.noreply.github.com` 을 다시 설정한다. 또 Windows 에서 `SSL certificate problem` 이 나면 `git config --global http.sslBackend schannel`.
 6. ~~분석 DB 계정~~: 배치 F 에서 `query_reader` 롤로 해결(AI SQL 전용 엔진). 적재·삭제·미리보기는 여전히 소유자 엔진. 남은 한계(Workspace 격리가 검증기 의존, 민감 컬럼 미차단)는 ADR 0005.
 7. ~~서버 측 세션 무효화, Redis 레이트리밋~~: 배치 M 에서 구현(ADR 0010). 운영 설정(`/docs` 비활성화, 신뢰 프록시 IP, 보안 헤더)은 배치 R·S 에서 완료(ADR 0014/0015). AWS 에서는 `FORWARDED_ALLOW_IPS` 를 ALB 서브넷 CIDR 로 설정해야 한다.
@@ -567,6 +567,7 @@ querypilot/
 | **M** | Phase 5 마무리: 서버 측 세션 무효화(`auth_sessions` 0009, logout/logout-all), Redis 레이트리밋(로그인·가입 IP당, 질문·업로드 사용자당), Playwright E2E 3개, ADR 0010. `redis`(서비스+패키지)·`@playwright/test` 승인됨 | **구현·검증됨** (pytest 368, vitest 25, E2E 3 passed, build 통과, 2026-12-17). Redis 는 compose 서비스(`REDIS_PASSWORD` 필수) |
 | **N** | Phase 6 전반: 평가 하네스(`app/eval/`, 38문항 데이터셋, 오라클/실모델 Provider, 리포트·비교 CLI), 검증기 AND/OR 오거부 버그 수정, ADR 0011 | **구현·검증됨** (pytest 376, 오라클 38/38, 2026-12-17). 실모델 1회 평가 완료(gpt-4o-mini 정확도 85.3%, 차단률 100%, $0.008, `docs/eval/gpt-4o-mini-baseline.md`; 실패 원인 대부분이 컬럼 값 미제공 → 배치 P 에서 해소). 이후 데이터셋 53문항으로 확장·`--repeat` 추가 |
 | **O** | Phase 6: 사용자당 일일 토큰 상한(`llm_calls` 집계, 429 `DAILY_TOKEN_LIMIT`, 마이그레이션 0010), 질문 태그 탈출 방어, 인젝션 회귀 테스트, ADR 0012 | **구현·검증됨** (pytest 387, 2026-12-17; 이후 평가 53문항·린트 정리로 pytest 388, ruff 통과). |
+| **V** | 비용 없는 정리: `api.d.ts` 자동 생성 전환(client.ts 수동 타입 제거, `ChartSpec` 응답 required·`AnalysisItem.status` Literal), CI 타입 불일치 검사, 개발 Dockerfile lock 제약 설치 | **구현·검증됨** (pytest 413, ruff, vitest 25, build, 2026-12-17) |
 | **T** | 문서: README 상태·워크플로/배포·CI mermaid 다이어그램, architecture 구현 현황(Q~S)·워크플로 설계안 주석, interview 갱신(평가 발견 사항·배포 질문·숫자) | **완료** (문서만, 링크 확인, 2026-12-17). mermaid 렌더링은 GitHub 에서 직접 확인 못 함 |
 | **S** | 보안 헤더 미들웨어(CSP·nosniff·X-Frame-Options·Referrer·Permissions·COOP, 운영 HSTS, 라우트 CSP 는 유지), uvicorn `--proxy-headers` + `FORWARDED_ALLOW_IPS`(기본 127.0.0.1), ADR 0015 | **구현·검증됨** (pytest 413, 운영 이미지 브라우저 확인 CSP 위반 없음, 2026-12-17). 다음: AWS 배포 설계(비용 승인), README 아키텍처 다이어그램 |
 | **R** | 운영 이미지 `infra/Dockerfile`(3단계, lock 제약 설치, 비root), FastAPI 가 프론트 정적 빌드를 같은 origin 으로 서빙(`STATIC_DIR`, `app/core/spa.py`), production 에서 `/docs` 비활성화, `docker-compose.prod.yml`(migrate→app, :8080), CI `image` 스모크 job, ADR 0014 | **구현·검증됨** (pytest 410, 로컬 운영 스택 스모크·브라우저 로그인 확인, 2026-12-17). 다음: AWS 배포 설계(비용 승인), 프록시 IP·보안 헤더 |
@@ -610,7 +611,7 @@ querypilot/
   - 완료 기준: 화면에서 질문 → SQL과 결과 표가 보임, Vitest 통과.
 - Phase 3 종료 시: 전체 테스트 + 보안 점검 + 보고.
 
-**Phase 7 남은 일 (2026-12-17 기준)**: 배치 U(AWS, 2-4장 14번, 승인 대기) → 시연 영상(사용자 녹화, 시나리오 문서는 AI 작성 가능) → Phase 7 종료 보고 → 전체 아키텍처 리뷰·면접 대비 질문(지침 8장). 비용 없이 가능한 대기 중 작업: `alembic.ini` `path_separator`(2-4장 3번), 개발 Dockerfile lock 전환(4번), `api.d.ts` 자동 생성 전환(2-2장).
+**Phase 7 남은 일 (2026-12-17 기준)**: 배치 U(AWS, 2-4장 14번, 승인 대기) → 시연 영상(사용자 녹화, 시나리오 문서는 AI 작성 가능) → Phase 7 종료 보고 → 전체 아키텍처 리뷰·면접 대비 질문(지침 8장). 비용 없이 가능한 대기 중 작업은 배치 V 로 처리됨.
 
 **Phase 4 AI Agent** (LangGraph Workflow, 의도 분석, SQL 자동 수정, 결과 해석, 재시도 한도) → **Phase 5 대시보드/분석 기록/보고서/내보내기** (+ Redis, 세션 무효화, Playwright 2~3개) → **Phase 6 평가·고도화** (평가 데이터셋, 모델 비교, Langfuse, 보안 테스트) → **Phase 7 배포·포트폴리오** (Docker 최적화, GitHub Actions CI, AWS, README, 아키텍처 다이어그램, 시연, 면접 대비 문서). 각 Phase의 범위는 1장 지침 7장을 따른다. 배치 분할은 해당 Phase 시작 시 제안한다.
 
