@@ -31,6 +31,15 @@ class SqlExecutionError(Exception):
         self.timed_out = timed_out
 
 
+def _approx_bytes(columns: list[str], rows: list[list[Any]]) -> int:
+    # JSON 응답 크기의 근사치. 정확한 직렬화보다 싸고, 상한 판정에는 충분하다
+    total = sum(len(c) for c in columns)
+    for r in rows:
+        for v in r:
+            total += 4 if v is None else len(v) if isinstance(v, str) else len(str(v))
+    return total
+
+
 @dataclass(frozen=True)
 class QueryResult:
     columns: list[str]
@@ -40,9 +49,16 @@ class QueryResult:
 
 
 def execute(
-    engine: Engine, validated: ValidatedSql, max_rows: int, timeout_ms: int, *, schema: str
+    engine: Engine,
+    validated: ValidatedSql,
+    max_rows: int,
+    timeout_ms: int,
+    *,
+    schema: str,
+    max_bytes: int | None = None,
 ) -> QueryResult:
-    """schema: 이 쿼리를 실행할 Workspace schema. 그 Workspace 롤로 바꿔 실행한다(ADR 0017)."""
+    """schema: 이 쿼리를 실행할 Workspace schema. 그 Workspace 롤로 바꿔 실행한다(ADR 0017).
+    max_bytes: 결과 크기(문자열 표현 기준 근사치) 상한. 넘으면 RESULT_TOO_LARGE."""
     role = sql.Identifier(role_for_schema(schema))  # 형식이 틀리면 ValueError (실행 전)
     started = time.perf_counter()
     try:
@@ -78,6 +94,12 @@ def execute(
 
     truncated = len(fetched) > max_rows
     rows = [list(r) for r in fetched[:max_rows]]
+    if max_bytes is not None and _approx_bytes(columns, rows) > max_bytes:
+        raise SqlExecutionError(
+            "RESULT_TOO_LARGE",
+            "결과가 너무 큽니다. 필요한 열만 고르거나 행 수를 줄여 주세요.",
+            f"result exceeds {max_bytes} bytes; select fewer or shorter columns",
+        )
     return QueryResult(
         columns=columns,
         rows=rows,

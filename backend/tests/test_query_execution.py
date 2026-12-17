@@ -333,3 +333,14 @@ def test_cannot_query_another_workspaces_data(setup, client_factory, db_session,
         query_service.run_sql(db_session, reader_engine, user_a, ws_a, "SELECT * FROM users")
     assert info.value.code == "TABLE_NOT_ALLOWED"
     assert [r.status for r in runs(db_session)] == ["rejected", "rejected"]
+
+
+def test_executor_rejects_oversized_result(setup, reader_engine):
+    # 행 수는 상한 안이어도 바이트가 크면 거부 (넓은 텍스트·string_agg 대비)
+    _, ws_id = setup
+    sql = "SELECT repeat('x', 2000) AS big FROM generate_series(1, 10)"
+    with pytest.raises(sql_executor.SqlExecutionError) as info:
+        sql_executor.execute(reader_engine, raw(sql), 100, 5000, schema=schema_of(ws_id), max_bytes=10_000)
+    assert info.value.code == "RESULT_TOO_LARGE"
+    ok = sql_executor.execute(reader_engine, raw(sql), 100, 5000, schema=schema_of(ws_id), max_bytes=50_000)
+    assert len(ok.rows) == 10

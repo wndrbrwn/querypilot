@@ -12,7 +12,8 @@ from app.core.errors import register_error_handlers
 from app.core.security_headers import SecurityHeadersMiddleware
 from app.core.spa import mount_spa
 from app.db.reader_role import ensure_query_reader
-from app.db.session import get_analytics_engine
+from app.db.session import get_analytics_engine, get_session_factory
+from app.services import text_to_sql_service
 
 settings = get_settings()
 
@@ -21,6 +22,8 @@ settings = get_settings()
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     # 읽기 전용 롤이 준비되지 않으면 AI SQL 을 실행할 수 없으므로 기동을 실패시킵니다(fail closed).
     ensure_query_reader(get_analytics_engine(), settings)
+    with get_session_factory()() as db:
+        text_to_sql_service.fail_stale_runs(db)
     yield
 
 

@@ -116,7 +116,7 @@ def execute_step(
     try:
         result = sql_executor.execute(
             reader, validated, settings.query_max_rows, settings.query_timeout_ms,
-            schema=schema_name_for(ws_id),
+            schema=schema_name_for(ws_id), max_bytes=settings.query_max_result_bytes,
         )
     except sql_executor.SqlExecutionError as e:
         _record(
