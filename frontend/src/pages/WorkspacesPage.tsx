@@ -38,19 +38,19 @@ export function WorkspacesPage() {
         </Button>
       </form>
       {create.error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {create.error.message}
         </p>
       )}
 
-      {isPending && <p className="text-sm text-slate-500">불러오는 중...</p>}
+      {isPending && <p className="text-sm text-fg-subtle">불러오는 중...</p>}
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {error.message}
         </p>
       )}
       {data && data.length === 0 && (
-        <p className="text-sm text-slate-500">아직 Workspace가 없습니다. 위에서 하나 만들어 보세요.</p>
+        <p className="text-sm text-fg-subtle">아직 Workspace가 없습니다. 위에서 하나 만들어 보세요.</p>
       )}
       {data && data.length > 0 && (
         <ul className="space-y-2">

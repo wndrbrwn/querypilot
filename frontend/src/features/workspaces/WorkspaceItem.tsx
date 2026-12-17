@@ -23,7 +23,7 @@ export function WorkspaceItem({ workspace }: { workspace: Workspace }) {
   };
 
   return (
-    <li className="flex items-center justify-between gap-4 rounded-md border border-slate-200 bg-white p-4">
+    <li className="flex items-center justify-between gap-4 rounded-md border border-line bg-surface p-4">
       <div className="min-w-0 flex-1">
         {editing ? (
           <div className="flex gap-2">
@@ -46,11 +46,11 @@ export function WorkspaceItem({ workspace }: { workspace: Workspace }) {
           </Link>
         )}
         {rename.error && (
-          <p role="alert" className="mt-1 text-sm text-red-600">
+          <p role="alert" className="mt-1 text-sm text-danger">
             {rename.error.message}
           </p>
         )}
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-1 text-xs text-fg-subtle">
           {ROLE_LABEL[workspace.role] ?? workspace.role} ·{" "}
           {new Date(workspace.created_at).toLocaleDateString("ko-KR")}
         </p>

@@ -63,16 +63,16 @@ export function RegisterPage() {
           {...register("confirm")}
         />
         {registerUser.error && (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="text-sm text-danger">
             {registerUser.error.message}
           </p>
         )}
         <Button type="submit" className="w-full" disabled={registerUser.isPending}>
           가입하기
         </Button>
-        <p className="text-center text-sm text-slate-600">
+        <p className="text-center text-sm text-fg-muted">
           이미 계정이 있으신가요?{" "}
-          <Link to="/login" className="text-indigo-600 hover:underline">
+          <Link to="/login" className="text-accent hover:underline">
             로그인
           </Link>
         </p>

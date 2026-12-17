@@ -1,0 +1,72 @@
+import userEvent from "@testing-library/user-event";
+import { screen } from "@testing-library/react";
+import { Route, Routes } from "react-router";
+import { describe, expect, it } from "vitest";
+
+import { jsonResponse, renderWithProviders, stubFetchRoutes } from "../test/utils";
+import { AskPage } from "./AskPage";
+
+const WS = { id: "abc", name: "My WS", role: "owner", created_at: "2026-01-01T00:00:00Z" };
+const ANSWER = {
+  question: "주문 수는?",
+  explanation: "주문 건수를 셉니다.",
+  clarification: null,
+  sql: "SELECT count(*) AS n FROM orders LIMIT 1000",
+  columns: ["n"],
+  rows: [[1500]],
+  truncated: false,
+  run_id: "r1",
+  duration_ms: 12,
+  attempts: 1,
+};
+
+function renderPage(ws = WS) {
+  const fn = stubFetchRoutes((url, init) => {
+    if (url.endsWith("/query") && init?.method === "POST") return jsonResponse(ANSWER);
+    return jsonResponse(ws);
+  });
+  renderWithProviders(
+    <Routes>
+      <Route path="/workspaces/:workspaceId/ask" element={<AskPage />} />
+    </Routes>,
+    "/workspaces/abc/ask",
+  );
+  return fn;
+}
+
+describe("AskPage", () => {
+  it("질문을 보내면 SQL 과 결과 표를 보여준다", async () => {
+    const fn = renderPage();
+    await screen.findByText("My WS");
+    await userEvent.type(screen.getByLabelText("질문"), "주문 수는?");
+    await userEvent.click(screen.getByRole("button", { name: "질문하기" }));
+    expect(await screen.findByText(/SELECT count/)).toBeInTheDocument();
+    expect(screen.getByText("1,500")).toBeInTheDocument();
+    const post = fn.mock.calls.find((c) => c[1]?.method === "POST");
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ question: "주문 수는?" });
+  });
+
+  it("뷰어는 질문할 수 없다", async () => {
+    renderPage({ ...WS, role: "viewer" });
+    expect(await screen.findByText("뷰어는 질문할 수 없습니다.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "질문하기" })).toBeDisabled();
+  });
+
+  it("서버 오류 메시지를 표시한다", async () => {
+    stubFetchRoutes((url, init) =>
+      url.endsWith("/query") && init?.method === "POST"
+        ? jsonResponse({ error: { code: "LLM_NOT_CONFIGURED", message: "AI 기능이 설정되지 않았습니다." } }, 503)
+        : jsonResponse(WS),
+    );
+    renderWithProviders(
+      <Routes>
+        <Route path="/workspaces/:workspaceId/ask" element={<AskPage />} />
+      </Routes>,
+      "/workspaces/abc/ask",
+    );
+    await screen.findByText("My WS");
+    await userEvent.type(screen.getByLabelText("질문"), "x");
+    await userEvent.click(screen.getByRole("button", { name: "질문하기" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("AI 기능이 설정되지 않았습니다.");
+  });
+});

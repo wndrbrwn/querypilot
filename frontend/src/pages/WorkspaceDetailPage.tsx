@@ -19,14 +19,14 @@ export function WorkspaceDetailPage() {
   const deleteSource = useDeleteDataSource(workspaceId);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  if (workspace.isPending) return <p className="text-sm text-slate-500">불러오는 중...</p>;
+  if (workspace.isPending) return <p className="text-sm text-fg-subtle">불러오는 중...</p>;
   if (workspace.error || !workspace.data) {
     return (
       <div className="space-y-3">
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {workspace.error?.message ?? "Workspace를 찾을 수 없습니다."}
         </p>
-        <Link to="/workspaces" className="text-sm text-indigo-600 hover:underline">
+        <Link to="/workspaces" className="text-sm text-accent hover:underline">
           ← Workspace 목록
         </Link>
       </div>
@@ -47,15 +47,15 @@ export function WorkspaceDetailPage() {
   return (
     <div className="space-y-6">
       <div>
-        <Link to="/workspaces" className="text-sm text-indigo-600 hover:underline">
+        <Link to="/workspaces" className="text-sm text-accent hover:underline">
           ← Workspace 목록
         </Link>
         <h1 className="mt-1 text-2xl font-semibold">{workspace.data.name}</h1>
       </div>
 
-      {sources.isPending && <p className="text-sm text-slate-500">불러오는 중...</p>}
+      {sources.isPending && <p className="text-sm text-fg-subtle">불러오는 중...</p>}
       {sources.error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {sources.error.message}
         </p>
       )}
@@ -65,20 +65,20 @@ export function WorkspaceDetailPage() {
           {canWrite ? (
             <UploadBox workspaceId={workspaceId} />
           ) : (
-            <p className="rounded-md border border-slate-200 bg-white p-4 text-xs text-slate-500">
+            <p className="rounded-md border border-line bg-surface p-4 text-xs text-fg-subtle">
               뷰어는 데이터를 추가할 수 없습니다.
             </p>
           )}
           {!hasSample && canWrite && (
-            <div className="flex flex-col items-start justify-center gap-2 rounded-md border border-dashed border-slate-300 bg-white p-4">
-              <p className="text-sm text-slate-600">
+            <div className="flex flex-col items-start justify-center gap-2 rounded-md border border-dashed border-line bg-surface p-4">
+              <p className="text-sm text-fg-muted">
                 샘플 이커머스 데이터(주문, 고객, 상품 등)로 바로 시작할 수 있습니다.
               </p>
               <Button onClick={() => loadSample.mutate()} disabled={loadSample.isPending}>
                 샘플 데이터 불러오기
               </Button>
               {loadSample.error && (
-                <p role="alert" className="text-sm text-red-600">
+                <p role="alert" className="text-sm text-danger">
                   {loadSample.error.message}
                 </p>
               )}
@@ -88,7 +88,7 @@ export function WorkspaceDetailPage() {
       )}
 
       {deleteSource.error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {deleteSource.error.message}
         </p>
       )}
@@ -99,7 +99,7 @@ export function WorkspaceDetailPage() {
             {sources.data?.map((source) => (
               <div key={source.id} className="space-y-1">
                 <div className="flex items-center justify-between px-1">
-                  <p className="truncate text-xs font-medium uppercase tracking-wide text-slate-500">
+                  <p className="truncate text-xs font-medium uppercase tracking-wide text-fg-subtle">
                     {source.name}
                   </p>
                   {canWrite && (
@@ -108,7 +108,7 @@ export function WorkspaceDetailPage() {
                       aria-label={`${source.name} 삭제`}
                       onClick={() => onDelete(source.id, source.name)}
                       disabled={deleteSource.isPending}
-                      className="text-xs text-slate-400 hover:text-red-600"
+                      className="text-xs text-fg-subtle hover:text-danger"
                     >
                       삭제
                     </button>
@@ -123,12 +123,12 @@ export function WorkspaceDetailPage() {
                     className={
                       "flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm " +
                       (t.id === current.id
-                        ? "bg-indigo-50 font-medium text-indigo-700"
-                        : "text-slate-700 hover:bg-slate-100")
+                        ? "bg-accent-soft font-medium text-accent"
+                        : "text-fg-muted hover:bg-hover")
                     }
                   >
                     <span className="truncate">{t.name}</span>
-                    <span className="ml-2 text-xs text-slate-400">
+                    <span className="ml-2 text-xs text-fg-subtle">
                       {t.row_count.toLocaleString("ko-KR")}
                     </span>
                   </button>

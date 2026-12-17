@@ -1,5 +1,33 @@
 @import "tailwindcss";
 
+/* Linear 스타일 다크 테마 토큰 (지침 9장). 컴포넌트는 slate/indigo 대신 이 의미 토큰만 쓴다. */
+@theme {
+  --font-sans: "Inter", "Pretendard", ui-sans-serif, system-ui, "Segoe UI", "Malgun Gothic", sans-serif;
+  --color-app: #0b0c0e;
+  --color-sidebar: #0f1012;
+  --color-surface: #141518;
+  --color-hover: #1b1c20;
+  --color-line: #25272c;
+  --color-fg: #eceef1;
+  --color-fg-muted: #b4b8c0;
+  --color-fg-subtle: #7d828c;
+  --color-accent: #6e72e4;
+  --color-accent-hover: #8185ee;
+  --color-accent-soft: #6e72e41f;
+  --color-danger: #f0777a;
+  --color-warn: #e5b45a;
+  --color-warn-soft: #e5b45a1f;
+}
+
+:root {
+  color-scheme: dark;
+}
+
 body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+  @apply bg-app text-fg antialiased;
+  font-size: 14px;
+}
+
+::selection {
+  background: #6e72e455;
 }
