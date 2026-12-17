@@ -1,0 +1,16 @@
+# E2E 전용 오버라이드: 백엔드의 LLM 을 결정적 스텁으로 바꾼다 (프로덕션 코드에는 테스트 분기가 없다).
+# 사용:  cd frontend && npm run e2e:up && npm run e2e && npm run e2e:down
+services:
+  llm-stub:
+    image: node:22-alpine
+    command: ["node", "/stub/llm-stub.mjs"]
+    volumes:
+      - ../frontend/e2e:/stub:ro
+  backend:
+    environment:
+      LLM_BASE_URL: http://llm-stub:4010/v1
+      LLM_API_KEY: e2e-stub-key
+      LLM_MODEL: stub
+    depends_on:
+      llm-stub:
+        condition: service_started

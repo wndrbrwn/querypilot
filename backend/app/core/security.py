@@ -33,6 +33,7 @@ def create_access_token(
     secret: str,
     expires_minutes: int,
     now: datetime | None = None,
+    jti: uuid.UUID | None = None,
 ) -> str:
     issued = now or datetime.now(timezone.utc)
     payload = {
@@ -40,11 +41,13 @@ def create_access_token(
         "iat": issued,
         "exp": issued + timedelta(minutes=expires_minutes),
     }
+    if jti is not None:
+        payload["jti"] = str(jti)
     return jwt.encode(payload, secret, algorithm=JWT_ALGORITHM)
 
 
-def decode_access_token(token: str, secret: str) -> uuid.UUID | None:
-    """유효하면 user_id, 아니면 None. 알고리즘은 HS256으로 고정(alg=none 거부)."""
+def decode_claims(token: str, secret: str) -> tuple[uuid.UUID, uuid.UUID | None] | None:
+    """유효하면 (user_id, jti), 아니면 None. 알고리즘은 HS256으로 고정(alg=none 거부)."""
     try:
         payload = jwt.decode(
             token,
@@ -52,6 +55,12 @@ def decode_access_token(token: str, secret: str) -> uuid.UUID | None:
             algorithms=[JWT_ALGORITHM],
             options={"require": ["exp", "iat", "sub"]},
         )
-        return uuid.UUID(payload["sub"])
+        jti = payload.get("jti")
+        return uuid.UUID(payload["sub"]), (uuid.UUID(jti) if jti else None)
     except (jwt.PyJWTError, ValueError, KeyError):
         return None
+
+
+def decode_access_token(token: str, secret: str) -> uuid.UUID | None:
+    claims = decode_claims(token, secret)
+    return claims[0] if claims else None

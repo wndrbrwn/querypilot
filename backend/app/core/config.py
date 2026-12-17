@@ -47,6 +47,17 @@ class Settings(BaseSettings):
     query_timeout_ms: int = 10_000
     query_pool_size: int = 10
 
+    # Redis (레이트리밋). 장애 시 fail-open (ADR 0010)
+    redis_host: str = "localhost"
+    redis_port: int = 6379
+    redis_db: int = 0
+    redis_password: SecretStr | None = None
+    rate_limit_enabled: bool = True
+    rl_login_per_min: int = 20  # IP 당
+    rl_register_per_min: int = 5  # IP 당
+    rl_query_per_min: int = 20  # 사용자 당 (LLM 비용 보호)
+    rl_upload_per_min: int = 10  # 사용자 당
+
     # LLM (OpenAI 호환). 키가 없으면 AI 기능만 503. 단가는 USD / 100만 토큰 (0 = 비용 미집계).
     llm_api_key: SecretStr | None = None
     llm_base_url: str | None = None
@@ -56,7 +67,7 @@ class Settings(BaseSettings):
     llm_output_price_per_1m: float = 0.0
     question_max_chars: int = 500
 
-    @field_validator("llm_api_key", "llm_base_url", mode="before")
+    @field_validator("llm_api_key", "llm_base_url", "redis_password", mode="before")
     @classmethod
     def _empty_is_none(cls, v):
         return v or None

@@ -1,11 +1,12 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 
 from app.api.deps import AnalyticsEngine, AppSettings, CurrentUser, DbSession
 from app.core.errors import AppError
+from app.core.rate_limit import limit_by_user
 from app.schemas.data import DataSourceResponse, PreviewResponse
 from app.services import data_service, upload_service
 
@@ -23,7 +24,12 @@ def load_sample(
     return data_service.load_sample(db, analytics, user, workspace_id)
 
 
-@router.post("/data-sources/upload", response_model=DataSourceResponse, status_code=201)
+@router.post(
+    "/data-sources/upload",
+    response_model=DataSourceResponse,
+    status_code=201,
+    dependencies=[Depends(limit_by_user("upload"))],
+)
 async def upload_file(
     workspace_id: uuid.UUID,
     request: Request,

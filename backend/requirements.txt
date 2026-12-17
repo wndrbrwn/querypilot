@@ -14,3 +14,4 @@ defusedxml>=0.7,<1.0
 sqlglot>=30.40,<31.0
 openai>=2.0,<4.0
 langgraph>=1.0,<2.0
+redis>=5.0,<7.0

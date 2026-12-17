@@ -142,6 +142,7 @@ export const api = {
   register: (body: Credentials) => request<User>("POST", "/auth/register", body),
   login: (body: Credentials) => request<User>("POST", "/auth/login", body),
   logout: () => request<void>("POST", "/auth/logout"),
+  logoutAll: () => request<void>("POST", "/auth/logout-all"),
   me: () => request<User>("GET", "/auth/me"),
   getWorkspace: (id: string) => request<Workspace>("GET", `/workspaces/${id}`),
   listWorkspaces: () => request<Workspace[]>("GET", "/workspaces"),
