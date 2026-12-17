@@ -2,13 +2,13 @@ import hashlib
 import uuid
 from pathlib import PurePosixPath
 
-from sqlalchemy import text
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import DataError, IntegrityError, ProgrammingError
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.errors import AppError
-from app.db.identifiers import quote_ident
+from app.db.workspace_roles import ensure_workspace_schema
 from app.models.data_source import KIND_UPLOAD, DataSource
 from app.models.user import User
 from app.models.workspace import Workspace
@@ -74,7 +74,7 @@ def import_file(
 
     try:
         with analytics.begin() as conn:
-            conn.execute(text(f"CREATE SCHEMA IF NOT EXISTS {quote_ident(schema)}"))
+            ensure_workspace_schema(conn, schema, get_settings())  # schema + Workspace 롤(ADR 0017)
             for table in prepared:
                 ingest.create_and_insert(conn, schema, table)
             profiles = profiling.profile_tables(conn, schema, physical_names)

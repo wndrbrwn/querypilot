@@ -115,7 +115,8 @@ def execute_step(
     common = dict(workspace_id=ws_id, user_id=user.id, question=question, submitted_sql=sql)
     try:
         result = sql_executor.execute(
-            reader, validated, settings.query_max_rows, settings.query_timeout_ms
+            reader, validated, settings.query_max_rows, settings.query_timeout_ms,
+            schema=schema_name_for(ws_id),
         )
     except sql_executor.SqlExecutionError as e:
         _record(

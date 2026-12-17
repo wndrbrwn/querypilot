@@ -20,6 +20,9 @@ PostgreSQL에는 `pg_read_file`, `dblink`, `lo_*`, `query_to_xml` 등 위험 함
 **Q. 왜 자율 Agent가 아니라 LangGraph 고정 워크플로인가요?**
 예측·통제가 가능해야 하기 때문입니다(ADR 0007). 노드·간선이 코드에 명시되어 재시도 횟수(최대 2회)와 `recursion_limit`을 테스트로 증명할 수 있고, validate/execute는 LLM이 없는 결정적 노드라 에이전트가 안전 경로를 우회할 방법이 없습니다.
 
+**Q. 한 Workspace 의 SQL 이 다른 Workspace 데이터를 읽을 수 없나요?** (ADR 0017)
+두 층입니다. 검증기가 테이블을 Workspace 허용 목록과 대조하고, 실행은 그 Workspace 전용 DB 롤로 `SET LOCAL ROLE` 한 뒤 합니다. 이 롤은 자기 schema 만 SELECT 할 수 있어서, 검증기를 일부러 우회해 남의 테이블을 지목한 SQL 도 `permission denied` 가 나는 것을 테스트로 증명했습니다. RLS 는 업로드 테이블마다 workspace_id 컬럼이 필요해 맞지 않았고, Workspace 마다 로그인 계정을 두면 연결 풀이 Workspace 수만큼 늘어 `SET LOCAL ROLE` 을 택했습니다. `LOCAL` 이라 트랜잭션이 끝나면 원래 롤로 돌아가 풀 연결이 오염되지 않습니다.
+
 **Q. 앱 DB와 분석 DB를 왜 나눴나요?**
 AI SQL이 닿는 범위에서 사용자·인증 데이터를 원천 차단하기 위해서입니다(ADR 0001). `query_reader`는 분석 DB에만 CONNECT 권한이 있어 앱 DB는 접속 자체가 불가능합니다.
 
@@ -59,7 +62,7 @@ argon2, JWT를 httpOnly 쿠키에 담고 서버 측 세션(`jti`)으로 폐기�
 
 ## 정직하게 말할 한계
 
-- Workspace 간 격리가 **DB 권한이 아니라 검증기에 의존**합니다(`query_reader`가 모든 `ws_*` schema를 SELECT 가능). 개선안은 Workspace별 롤 + `SET LOCAL ROLE`입니다(ADR 0005).
+- Workspace 간 격리는 Workspace 별 DB 롤로 막지만(ADR 0017), reader 가 모든 Workspace 롤로 전환 가능한 구조라 "임의 문장 실행"까지 뚫리면 롤을 바꿀 수 있습니다. 완전 분리는 Workspace 별 로그인 롤(풀 분리)이 필요합니다.
 - **민감 컬럼은 SQL에서 막지 않습니다.** LLM 프롬프트로 나가는 값만 마스킹합니다.
 - 일일 토큰 상한은 소프트 캡입니다(마지막 1건 초과 가능).
 - 레이트리밋은 고정 윈도(경계에서 최대 2배 버스트), Redis 장애 시 fail-open입니다.
@@ -69,12 +72,12 @@ argon2, JWT를 httpOnly 쿠키에 담고 서버 측 세션(`jti`)으로 폐기�
 
 ## 다시 만든다면
 
-1. 처음부터 Workspace별 DB 롤로 격리해 검증기 의존을 줄입니다.
+1. 처음부터 Workspace별 DB 롤로 설계합니다(나중에 붙이느라 기존 권한 회수 마이그레이션을 따로 만들어야 했습니다).
 2. 평가 데이터셋을 구현 초기(Phase 3)에 만들어 검증기 정책을 데이터로 조정합니다. AND/OR 버그가 일찍 잡혔을 것입니다.
 3. 실행 상태 저장·재개(Clarify 이후 이어서)를 LangGraph 체크포인터로 설계합니다.
 
 ## 숫자로 말하기 (2026-12-17 기준, 재측정 필요)
 
-- 백엔드 pytest 413개(실제 PostgreSQL·Redis), 프론트 vitest 25개, E2E 3개 — 모두 GitHub Actions 에서 푸시마다 실행.
+- 백엔드 pytest 421개(실제 PostgreSQL·Redis), 프론트 vitest 25개, E2E 3개 — 모두 GitHub Actions 에서 푸시마다 실행.
 - 검증기 단위 테스트 130여 개, DB 레벨 쓰기 차단 테스트, 평가 53문항(안전성 17).
-- ADR 15개.
+- ADR 17개.

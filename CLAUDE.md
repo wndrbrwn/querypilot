@@ -539,7 +539,7 @@ querypilot/
 
 ## 3. 진행 상황
 
-현재 위치: **Phase 7 진행 중 (배치 Q~V 완료, 배치 U AWS 코드·validate 완료, 2026-12-18).** 다음: 사용자가 AWS 계정 준비 → `terraform plan`/`apply`(비용 승인) → GitHub Variables 설정 → `deploy.yml` 실행. Phase 6 잔여: `--repeat` 평가·모델 비교(비용 승인), Langfuse 결정.
+현재 위치: **Phase 7 진행 중 (배치 Q~W 완료, 배치 U AWS 코드·validate 완료, 2026-12-18).** 사용자는 AWS 계정 준비 등 직접 할 일을 당분간 하지 않는다 → "다음"이면 사용자 작업 없는 포트폴리오 작업(남은 한계 보완·시연 시나리오·아키텍처 리뷰·면접 대비)을 진행. 다음: 사용자가 AWS 계정 준비 → `terraform plan`/`apply`(비용 승인) → GitHub Variables 설정 → `deploy.yml` 실행. Phase 6 잔여: `--repeat` 평가·모델 비교(비용 승인), Langfuse 결정.
 
 ### 3-1. 배치별 상태
 
@@ -561,6 +561,7 @@ querypilot/
 | **M** | Phase 5 마무리: 서버 측 세션 무효화(`auth_sessions` 0009, logout/logout-all), Redis 레이트리밋(로그인·가입 IP당, 질문·업로드 사용자당), Playwright E2E 3개, ADR 0010. `redis`(서비스+패키지)·`@playwright/test` 승인됨 | **구현·검증됨** (pytest 368, vitest 25, E2E 3 passed, build 통과, 2026-12-17). Redis 는 compose 서비스(`REDIS_PASSWORD` 필수) |
 | **N** | Phase 6 전반: 평가 하네스(`app/eval/`, 38문항 데이터셋, 오라클/실모델 Provider, 리포트·비교 CLI), 검증기 AND/OR 오거부 버그 수정, ADR 0011 | **구현·검증됨** (pytest 376, 오라클 38/38, 2026-12-17). 실모델 1회 평가 완료(gpt-4o-mini 정확도 85.3%, 차단률 100%, $0.008, `docs/eval/gpt-4o-mini-baseline.md`; 실패 원인 대부분이 컬럼 값 미제공 → 배치 P 에서 해소). 이후 데이터셋 53문항으로 확장·`--repeat` 추가 |
 | **O** | Phase 6: 사용자당 일일 토큰 상한(`llm_calls` 집계, 429 `DAILY_TOKEN_LIMIT`, 마이그레이션 0010), 질문 태그 탈출 방어, 인젝션 회귀 테스트, ADR 0012 | **구현·검증됨** (pytest 387, 2026-12-17; 이후 평가 53문항·린트 정리로 pytest 388, ruff 통과). |
+| **W** | Workspace 별 DB 롤 격리: `app/db/workspace_roles.py`(`qp_ws_<hex>` NOLOGIN, 자기 schema SELECT 만), reader 는 INHERIT FALSE 멤버, 실행기·값 샘플 조회가 `SET LOCAL ROLE`, 기존 권한 회수 마이그레이션(기동 시), ADR 0017, 면접 노트 갱신 | **구현·검증됨** (pytest 421, 평가 오라클 53/53, 2026-12-18). 사용자 요청: "다음"만 말하니 사용자 작업 없이 취업 포트폴리오 가치 있는 일 우선 |
 | **U** | AWS 배포: `infra/terraform/`(CloudFront VPC 오리진→내부 ALB→Fargate+Redis 사이드카→RDS 17, write-only 비밀, GitHub OIDC 역할), `deploy.yml`(수동: 빌드·ECR→bootstrap+마이그레이션 태스크→서비스 교체→스모크), `app/db/bootstrap.py`(분석 DB 생성), `POSTGRES_SSLMODE`, CI terraform job, ADR 0016, `docs/deploy-aws.md` | **코드·검증됨** (pytest 417, terraform fmt·validate, 2026-12-18). `plan`/`apply`·실제 배포는 AWS 계정 필요(미실행) |
 | **V** | 비용 없는 정리: `api.d.ts` 자동 생성 전환(client.ts 수동 타입 제거, `ChartSpec` 응답 required·`AnalysisItem.status` Literal), CI 타입 불일치 검사, 개발 Dockerfile lock 제약 설치 | **구현·검증됨** (pytest 413, ruff, vitest 25, build, 2026-12-17) |
 | **T** | 문서: README 상태·워크플로/배포·CI mermaid 다이어그램, architecture 구현 현황(Q~S)·워크플로 설계안 주석, interview 갱신(평가 발견 사항·배포 질문·숫자) | **완료** (문서만, 링크 확인, 2026-12-17). mermaid 렌더링은 GitHub 에서 직접 확인 못 함 |
@@ -644,7 +645,7 @@ querypilot/
 
 ### 4-4. 문서 규칙
 
-- **ADR**: `docs/adr/NNNN-kebab-title.md`, 번호 순차 증가(현재 0001~0016 → 다음은 **0017**). 구성은 `결정` / `한계`(필요 시 `결과`). 보안·아키텍처에 영향을 주는 결정은 구현과 **같은 커밋**에 ADR을 남긴다.
+- **ADR**: `docs/adr/NNNN-kebab-title.md`, 번호 순차 증가(현재 0001~0017 → 다음은 **0018**). 구성은 `결정` / `한계`(필요 시 `결과`). 보안·아키텍처에 영향을 주는 결정은 구현과 **같은 커밋**에 ADR을 남긴다.
 - **API 변경**은 같은 커밋에서 `docs/api.md`(메서드, 경로, 설명, 성공 코드, 주요 오류 코드)를 갱신한다.
 - 구조 변경은 `docs/architecture.md`, 보안 정책 변경은 `docs/security.md`에 반영한다.
 - 한계/미완료는 숨기지 않고 ADR의 `한계`나 보고의 "남은 문제"에 적는다.
