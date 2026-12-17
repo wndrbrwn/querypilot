@@ -89,6 +89,13 @@ querypilot/
 ├── .env.example · .gitignore · README.md
 ```
 
+### 구현 현황: Phase 2 (데이터 관리)
+- 샘플 이커머스 데이터(시드 42 고정)와 CSV/XLSX 업로드는 모두 분석 DB의 `ws_<uuid hex>` schema에 적재된다. 메타데이터(`data_sources → source_tables → source_columns`)는 앱 DB에 저장하며, 이것이 Phase 3의 스키마 컨텍스트와 허용 객체 목록의 근거가 된다. (ADR 0003)
+- 업로드는 파일 바이트를 요청 본문으로 받아 메모리에서 검증·파싱한 뒤 적재한다. 원본은 저장하지 않는다. (ADR 0004)
+- 분석 DB 식별자는 `app/db/identifiers.py`의 `quote_ident`만 통과시키고, 값은 바인딩 파라미터로만 전달한다.
+- **미구현(Phase 3 첫 배치)**: 분석 DB 접속은 아직 앱 DB와 같은 계정이다. 읽기 전용 롤 `query_reader`로 교체해야 AI 생성 SQL을 실행할 수 있다.
+- 검증: pytest 111개, Vitest 13개, 브라우저 수동 시나리오(가입 → Workspace → 샘플 → CSV/XLSX 업로드 → 삭제) 통과 (2026-12-17).
+
 ## 6. 기술 스택과 도입 시점
 
 | 기술 | 도입 | 선택 이유 |
