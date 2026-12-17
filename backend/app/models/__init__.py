@@ -1,5 +1,6 @@
 from app.models.agent_run import AgentRun, AgentStep
 from app.models.base import Base
+from app.models.dashboard import Dashboard, DashboardItem, Report, ReportItem
 from app.models.data_source import DataSource, SourceColumn, SourceTable
 from app.models.llm_call import LLMCall
 from app.models.query_run import QueryRun
@@ -11,7 +12,11 @@ __all__ = [
     "AgentRun",
     "AgentStep",
     "Base",
+    "Dashboard",
+    "DashboardItem",
     "DataSource",
+    "Report",
+    "ReportItem",
     "SourceColumn",
     "SourceTable",
     "LLMCall",

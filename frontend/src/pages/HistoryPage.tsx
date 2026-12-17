@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 
+import { useAddDashboardItem, useCreateReport, useDashboards } from "../features/assets/hooks";
 import { useWorkspace } from "../features/data/hooks";
 import { useAnalyses, useAnalysisResult, useSetFavorite } from "../features/query/analysisHooks";
 import { ExportLinks } from "../features/query/ExportLinks";
 import { ResultView } from "../features/query/ResultView";
+import { Button } from "../components/ui/button";
 import { cn } from "../lib/utils";
 
 const STATUS_LABEL = { success: "성공", clarification: "추가 질문", failed: "실패" } as const;
@@ -26,6 +28,44 @@ function Detail({ workspaceId, id }: { workspaceId: string; id: string }) {
   );
 }
 
+function AddToDashboard({ workspaceId, analysisId }: { workspaceId: string; analysisId: string }) {
+  const dashboards = useDashboards(workspaceId);
+  const add = useAddDashboardItem(workspaceId);
+  const [target, setTarget] = useState("");
+  if (!dashboards.data || dashboards.data.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <select
+        aria-label="대시보드 선택"
+        value={target}
+        onChange={(e) => setTarget(e.target.value)}
+        className="h-8 rounded-md border border-line bg-surface px-2 text-[13px]"
+      >
+        <option value="">대시보드 선택</option>
+        {dashboards.data.map((d) => (
+          <option key={d.id} value={d.id}>
+            {d.name}
+          </option>
+        ))}
+      </select>
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={!target || add.isPending}
+        onClick={() => add.mutate({ dashboardId: target, analysisId })}
+      >
+        대시보드에 추가
+      </Button>
+      {add.isSuccess && <span className="text-xs text-accent">추가되었습니다.</span>}
+      {add.error && (
+        <span role="alert" className="text-xs text-danger">
+          {add.error.message}
+        </span>
+      )}
+    </div>
+  );
+}
+
 export function HistoryPage() {
   const { workspaceId = "" } = useParams();
   const workspace = useWorkspace(workspaceId);
@@ -33,6 +73,16 @@ export function HistoryPage() {
   const [openId, setOpenId] = useState<string | null>(null);
   const list = useAnalyses(workspaceId, favoriteOnly);
   const fav = useSetFavorite(workspaceId);
+  const createReport = useCreateReport(workspaceId);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [reportTitle, setReportTitle] = useState("");
+  const toggle = (id: string) =>
+    setSelected((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  const onCreateReport = () =>
+    createReport.mutate(
+      { title: reportTitle.trim(), ids: selected },
+      { onSuccess: () => { setSelected([]); setReportTitle(""); } },
+    );
   const canWrite = workspace.data?.role === "owner" || workspace.data?.role === "editor";
 
   return (
@@ -49,6 +99,35 @@ export function HistoryPage() {
         </label>
       </div>
 
+      {canWrite && selected.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-surface p-3">
+          <span className="text-[13px] text-fg-muted">{selected.length}개 선택</span>
+          <input
+            aria-label="보고서 제목"
+            value={reportTitle}
+            maxLength={200}
+            onChange={(e) => setReportTitle(e.target.value)}
+            placeholder="보고서 제목"
+            className="h-8 min-w-48 flex-1 rounded-md border border-line bg-app px-2 text-[13px]"
+          />
+          <Button size="sm" disabled={!reportTitle.trim() || createReport.isPending} onClick={onCreateReport}>
+            보고서 만들기
+          </Button>
+        </div>
+      )}
+      {createReport.isSuccess && (
+        <p className="text-sm text-accent">
+          보고서를 만들었습니다.{" "}
+          <Link to={`/workspaces/${workspaceId}/reports`} className="underline">
+            보고서 목록
+          </Link>
+        </p>
+      )}
+      {createReport.error && (
+        <p role="alert" className="text-sm text-danger">
+          {createReport.error.message}
+        </p>
+      )}
       {list.isPending && <p className="text-sm text-fg-subtle">불러오는 중...</p>}
       {list.error && (
         <p role="alert" className="text-sm text-danger">
@@ -63,6 +142,15 @@ export function HistoryPage() {
         {list.data?.items.map((a) => (
           <li key={a.id} className="rounded-md border border-line bg-surface">
             <div className="flex items-start gap-3 p-3">
+              {canWrite && a.status === "success" && a.sql && (
+                <input
+                  type="checkbox"
+                  aria-label={`보고서에 포함: ${a.question}`}
+                  checked={selected.includes(a.id)}
+                  onChange={() => toggle(a.id)}
+                  className="mt-1"
+                />
+              )}
               <button
                 type="button"
                 aria-label={a.is_favorite ? "즐겨찾기 해제" : "즐겨찾기"}
@@ -99,6 +187,9 @@ export function HistoryPage() {
                       {a.sql}
                     </pre>
                     <Detail workspaceId={workspaceId} id={a.id} />
+                    {canWrite && a.status === "success" && (
+                      <AddToDashboard workspaceId={workspaceId} analysisId={a.id} />
+                    )}
                   </>
                 ) : (
                   <p className="text-sm text-fg-subtle">실행된 SQL 이 없는 기록입니다.</p>

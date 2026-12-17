@@ -24,10 +24,9 @@ from app.models.agent_run import (
     AgentRun,
 )
 from app.models.user import User
-from app.repositories import data_repository
 from app.services import query_service, workspace_service
 from app.services.data_service import require_writer
-from app.services.schema_context import build_schema_context
+from app.services.schema_context import build_schema_context, sensitive_columns
 
 
 @dataclass(frozen=True)
@@ -41,16 +40,6 @@ class Answer:
     insight: str | None
     chart_spec: dict | None
     agent_run_id: uuid.UUID
-
-
-def _sensitive_columns(db: Session, ws_id: uuid.UUID) -> frozenset[str]:
-    return frozenset(
-        c.name.lower()
-        for s in data_repository.list_sources(db, ws_id)
-        for t in s.tables
-        for c in t.columns
-        if c.is_sensitive
-    )
 
 
 def answer_question(
@@ -73,7 +62,7 @@ def answer_question(
     started = time.perf_counter()
     ctx = AgentContext(
         db=db, reader=reader, provider=provider, user=user, ws_id=ws.id, run_id=run.id,
-        question=question, schema_ctx=schema_ctx, sensitive_columns=_sensitive_columns(db, ws.id),
+        question=question, schema_ctx=schema_ctx, sensitive_columns=sensitive_columns(db, ws.id),
     )  # fmt: skip
 
     def finish(status: str, error_code: str | None = None, state: dict | None = None) -> None:

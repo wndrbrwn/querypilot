@@ -5,7 +5,10 @@ import { PublicOnly, RequireAuth } from "../features/auth/guards";
 import { LoginPage } from "../pages/LoginPage";
 import { RegisterPage } from "../pages/RegisterPage";
 import { AskPage } from "../pages/AskPage";
+import { DashboardDetailPage } from "../pages/DashboardDetailPage";
+import { DashboardsPage } from "../pages/DashboardsPage";
 import { HistoryPage } from "../pages/HistoryPage";
+import { ReportsPage } from "../pages/ReportsPage";
 import { WorkspaceDetailPage } from "../pages/WorkspaceDetailPage";
 import { WorkspacesPage } from "../pages/WorkspacesPage";
 
@@ -22,6 +25,9 @@ export function App() {
           <Route path="/workspaces/:workspaceId" element={<WorkspaceDetailPage />} />
           <Route path="/workspaces/:workspaceId/ask" element={<AskPage />} />
           <Route path="/workspaces/:workspaceId/history" element={<HistoryPage />} />
+          <Route path="/workspaces/:workspaceId/dashboards" element={<DashboardsPage />} />
+          <Route path="/workspaces/:workspaceId/dashboards/:dashboardId" element={<DashboardDetailPage />} />
+          <Route path="/workspaces/:workspaceId/reports" element={<ReportsPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/workspaces" replace />} />
