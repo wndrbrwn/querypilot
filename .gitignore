@@ -35,3 +35,12 @@ frontend/playwright-report/
 
 # --- 평가 리포트 (필요한 것만 docs/eval 로 복사해 커밋) ---
 backend/eval_reports/
+
+# --- Terraform (state 에 리소스 정보가 들어간다, 커밋 금지) ---
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+infra/terraform/terraform.tfvars

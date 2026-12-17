@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     postgres_port: int = 5432
     postgres_app_db: str = "querypilot_app"
     postgres_analytics_db: str = "querypilot_analytics"
+    # 운영(RDS)에서는 require: 암호화되지 않은 연결로 내려가지 않게 한다. None = 드라이버 기본값(prefer)
+    postgres_sslmode: Literal["disable", "prefer", "require", "verify-ca", "verify-full"] | None = None
 
     # 인증
     jwt_secret_key: SecretStr
@@ -113,6 +115,7 @@ class Settings(BaseSettings):
             host=self.postgres_host,
             port=self.postgres_port,
             database=database,
+            query={"sslmode": self.postgres_sslmode} if self.postgres_sslmode else {},
         )
 
     @property

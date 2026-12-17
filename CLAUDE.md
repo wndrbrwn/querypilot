@@ -28,7 +28,7 @@
 5. 결과를 사용자에게 한 번 보고한다 (보고 형식은 1장 지침 8장 하단). 그다음 3장의 "다음 할 일"로 간다.
 
 > (갱신) 배치 A~T 는 모두 실제 실행으로 검증됐다(3장 표). 아래 3번 명령에 `qp exec backend pytest`(413), `ruff check app tests`(통과), `npm test`(25), 그리고 E2E(`cd frontend && npm run e2e:up && npm run e2e && npm run e2e:down`, Edge 필요, 개발 DB 에 `e2e-*` 계정이 남음)가 있다.
-> GitHub Actions(`.github/workflows/ci.yml`)가 푸시마다 backend·frontend·e2e·image 4개 job 을 돌린다. 결과는 `gh run list --limit 3` 으로 확인한다.
+> GitHub Actions(`.github/workflows/ci.yml`)가 푸시마다 backend·frontend·e2e·image·terraform 5개 job(배포는 별도 수동 `deploy.yml`) 을 돌린다. 결과는 `gh run list --limit 3` 으로 확인한다.
 > 실행해서 확인한 것만 "통과"라고 보고한다.
 
 ---
@@ -532,20 +532,14 @@ querypilot/
 10. **외부 PostgreSQL 연결**의 SSRF 방어 설계 (MVP 이후).
 11. **Langfuse 도입 여부**(새 서비스): 현재 `llm_calls`·`agent_runs`·`agent_steps` 로 호출·노드·토큰·비용은 기록 중. 추가 가치(프롬프트 버전·트레이스 UI)와 외부 전송 위험을 비교해 사용자 결정.
 12. **저장소 루트 `test.csv`**: 커밋돼 있으나 용도 불명. 삭제 여부 사용자 확인.
-14. **AWS 배포 (배치 U 제안, 2026-12-17, 사용자 답변 대기)**:
-    - 구성안: ALB(HTTPS 종료) → ECS Fargate 태스크 1개(운영 이미지 그대로) → RDS PostgreSQL 17(db.t4g.micro, 사설 서브넷) + ElastiCache Redis(t4g.micro). `FORWARDED_ALLOW_IPS` 는 ALB 서브넷 CIDR.
-    - 비밀은 Secrets Manager → 태스크 정의 `secrets` 로 주입. GitHub Actions 는 OIDC 로 단기 자격증명만 받아 ECR 푸시 → `alembic upgrade head` 1회성 태스크 → 서비스 교체.
-    - IaC: **Terraform 제안**(destroy 한 번으로 정리, 업계 표준). 대안 AWS CDK(TypeScript 가능, CloudFormation 종속). **새 도구라 승인 필요.** 현재 PC 에 aws CLI·terraform 미설치.
-    - 예상 비용(추정, AWS 가격 계산기로 확인 필요): 상시 운영 월 $60~90 (ALB ~$20, Fargate ~$15~20, RDS ~$15, Redis ~$15, NAT 또는 VPC 엔드포인트 $10~35). 시연 때만 켜면 크게 감소.
-    - 단계: 배치 U 는 Terraform 코드 + `validate`/`plan` 까지. `apply`(리소스 생성)는 별도 승인. 사용자 준비물: AWS 계정·결제 수단·배포용 IAM 권한.
-    - 사용자에게 물은 것: ① Terraform vs CDK ② AWS 배포 진행 여부(대안: 시연 영상·README 마무리로 Phase 7 종료).
+14. **AWS 배포 (배치 U, 2026-12-18 사용자 승인: Terraform, 배포 진행)**: 코드·`validate` 완료, 상세는 ADR 0016·`docs/deploy-aws.md`. 제안안에서 비용 절감으로 바꾼 점: NAT 없음(태스크 퍼블릭 IP), Redis 는 태스크 사이드카(ElastiCache 아님), CloudFront 기본 도메인 HTTPS + VPC 오리진 내부 ALB. 추정 월 ~$55~60. **`apply`(리소스 생성)는 사용자의 AWS 계정·자격증명 필요 + 비용 발생이라 별도 승인.** 이 PC 는 Avast 가 TLS 를 가로채 네이티브 terraform 이 플러그인 연결에 실패 → Docker 이미지 `hashicorp/terraform:1.11` 로 실행(문서에 `tf` 함수). aws CLI 미설치.
 13. **남은 평가 오답** (2026-12-17 재평가, `docs/eval/gpt-4o-mini-date.md`): 원인 확인 — `agg-04` 는 HAVING 그룹 수를 서브쿼리 없이 COUNT, `date-03`/`date-06` 은 모델이 2026년을 미래로 의심해 되물음. 조치: SQL 프롬프트에 그룹 수 집계 규칙, 의도·SQL 프롬프트에 오늘 날짜(UTC) 추가, 되묻기 문구를 `agent_steps.summary` 에 기록. 결과: agg-04·date-06 통과, 차단률 100% 유지, 그러나 정확도 88.2%(직전 94.1%, 단일 실행이라 잡음 큼). 새 실패: date-03(2026 하한 누락), join-08(완료 조건 임의 추가), simple-07(의도 단계가 무관한 되묻기), join-01(지역 id/이름). 의도 규칙 완화는 시도했다가 차단률이 88%로 떨어져 되돌림. **위험 요청 차단 통과의 상당수가 검증기가 아니라 의도 단계의 되묻기 덕분**이라는 점도 확인됨. 정확한 비교에는 `--repeat 3` 이상 필요(비용 승인). 모델 2종 이상 비교는 비용 승인 후.
 
 ---
 
 ## 3. 진행 상황
 
-현재 위치: **Phase 7 진행 중 (배치 Q~T 완료: CI 4 job, 운영 이미지, 보안 헤더·프록시 신뢰, 문서·다이어그램, 2026-12-17).** 다음: AWS 배포 설계 승인 대기(비용·IaC 도구 결정). Phase 6 잔여: `--repeat` 평가·모델 비교(비용 승인), Langfuse 결정.
+현재 위치: **Phase 7 진행 중 (배치 Q~V 완료, 배치 U AWS 코드·validate 완료, 2026-12-18).** 다음: 사용자가 AWS 계정 준비 → `terraform plan`/`apply`(비용 승인) → GitHub Variables 설정 → `deploy.yml` 실행. Phase 6 잔여: `--repeat` 평가·모델 비교(비용 승인), Langfuse 결정.
 
 ### 3-1. 배치별 상태
 
@@ -567,6 +561,7 @@ querypilot/
 | **M** | Phase 5 마무리: 서버 측 세션 무효화(`auth_sessions` 0009, logout/logout-all), Redis 레이트리밋(로그인·가입 IP당, 질문·업로드 사용자당), Playwright E2E 3개, ADR 0010. `redis`(서비스+패키지)·`@playwright/test` 승인됨 | **구현·검증됨** (pytest 368, vitest 25, E2E 3 passed, build 통과, 2026-12-17). Redis 는 compose 서비스(`REDIS_PASSWORD` 필수) |
 | **N** | Phase 6 전반: 평가 하네스(`app/eval/`, 38문항 데이터셋, 오라클/실모델 Provider, 리포트·비교 CLI), 검증기 AND/OR 오거부 버그 수정, ADR 0011 | **구현·검증됨** (pytest 376, 오라클 38/38, 2026-12-17). 실모델 1회 평가 완료(gpt-4o-mini 정확도 85.3%, 차단률 100%, $0.008, `docs/eval/gpt-4o-mini-baseline.md`; 실패 원인 대부분이 컬럼 값 미제공 → 배치 P 에서 해소). 이후 데이터셋 53문항으로 확장·`--repeat` 추가 |
 | **O** | Phase 6: 사용자당 일일 토큰 상한(`llm_calls` 집계, 429 `DAILY_TOKEN_LIMIT`, 마이그레이션 0010), 질문 태그 탈출 방어, 인젝션 회귀 테스트, ADR 0012 | **구현·검증됨** (pytest 387, 2026-12-17; 이후 평가 53문항·린트 정리로 pytest 388, ruff 통과). |
+| **U** | AWS 배포: `infra/terraform/`(CloudFront VPC 오리진→내부 ALB→Fargate+Redis 사이드카→RDS 17, write-only 비밀, GitHub OIDC 역할), `deploy.yml`(수동: 빌드·ECR→bootstrap+마이그레이션 태스크→서비스 교체→스모크), `app/db/bootstrap.py`(분석 DB 생성), `POSTGRES_SSLMODE`, CI terraform job, ADR 0016, `docs/deploy-aws.md` | **코드·검증됨** (pytest 417, terraform fmt·validate, 2026-12-18). `plan`/`apply`·실제 배포는 AWS 계정 필요(미실행) |
 | **V** | 비용 없는 정리: `api.d.ts` 자동 생성 전환(client.ts 수동 타입 제거, `ChartSpec` 응답 required·`AnalysisItem.status` Literal), CI 타입 불일치 검사, 개발 Dockerfile lock 제약 설치 | **구현·검증됨** (pytest 413, ruff, vitest 25, build, 2026-12-17) |
 | **T** | 문서: README 상태·워크플로/배포·CI mermaid 다이어그램, architecture 구현 현황(Q~S)·워크플로 설계안 주석, interview 갱신(평가 발견 사항·배포 질문·숫자) | **완료** (문서만, 링크 확인, 2026-12-17). mermaid 렌더링은 GitHub 에서 직접 확인 못 함 |
 | **S** | 보안 헤더 미들웨어(CSP·nosniff·X-Frame-Options·Referrer·Permissions·COOP, 운영 HSTS, 라우트 CSP 는 유지), uvicorn `--proxy-headers` + `FORWARDED_ALLOW_IPS`(기본 127.0.0.1), ADR 0015 | **구현·검증됨** (pytest 413, 운영 이미지 브라우저 확인 CSP 위반 없음, 2026-12-17). 다음: AWS 배포 설계(비용 승인), README 아키텍처 다이어그램 |
@@ -611,7 +606,7 @@ querypilot/
   - 완료 기준: 화면에서 질문 → SQL과 결과 표가 보임, Vitest 통과.
 - Phase 3 종료 시: 전체 테스트 + 보안 점검 + 보고.
 
-**Phase 7 남은 일 (2026-12-17 기준)**: 배치 U(AWS, 2-4장 14번, 승인 대기) → 시연 영상(사용자 녹화, 시나리오 문서는 AI 작성 가능) → Phase 7 종료 보고 → 전체 아키텍처 리뷰·면접 대비 질문(지침 8장). 비용 없이 가능한 대기 중 작업은 배치 V 로 처리됨.
+**Phase 7 남은 일 (2026-12-17 기준)**: 배치 U(AWS, 코드 완료·apply 대기, 2-4장 14번) → 시연 영상(사용자 녹화, 시나리오 문서는 AI 작성 가능) → Phase 7 종료 보고 → 전체 아키텍처 리뷰·면접 대비 질문(지침 8장). 비용 없이 가능한 대기 중 작업은 배치 V 로 처리됨.
 
 **Phase 4 AI Agent** (LangGraph Workflow, 의도 분석, SQL 자동 수정, 결과 해석, 재시도 한도) → **Phase 5 대시보드/분석 기록/보고서/내보내기** (+ Redis, 세션 무효화, Playwright 2~3개) → **Phase 6 평가·고도화** (평가 데이터셋, 모델 비교, Langfuse, 보안 테스트) → **Phase 7 배포·포트폴리오** (Docker 최적화, GitHub Actions CI, AWS, README, 아키텍처 다이어그램, 시연, 면접 대비 문서). 각 Phase의 범위는 1장 지침 7장을 따른다. 배치 분할은 해당 Phase 시작 시 제안한다.
 
@@ -649,7 +644,7 @@ querypilot/
 
 ### 4-4. 문서 규칙
 
-- **ADR**: `docs/adr/NNNN-kebab-title.md`, 번호 순차 증가(현재 0001~0015 → 다음은 **0016**). 구성은 `결정` / `한계`(필요 시 `결과`). 보안·아키텍처에 영향을 주는 결정은 구현과 **같은 커밋**에 ADR을 남긴다.
+- **ADR**: `docs/adr/NNNN-kebab-title.md`, 번호 순차 증가(현재 0001~0016 → 다음은 **0017**). 구성은 `결정` / `한계`(필요 시 `결과`). 보안·아키텍처에 영향을 주는 결정은 구현과 **같은 커밋**에 ADR을 남긴다.
 - **API 변경**은 같은 커밋에서 `docs/api.md`(메서드, 경로, 설명, 성공 코드, 주요 오류 코드)를 갱신한다.
 - 구조 변경은 `docs/architecture.md`, 보안 정책 변경은 `docs/security.md`에 반영한다.
 - 한계/미완료는 숨기지 않고 ADR의 `한계`나 보고의 "남은 문제"에 적는다.
