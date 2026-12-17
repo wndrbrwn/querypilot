@@ -47,6 +47,20 @@ class Settings(BaseSettings):
     query_timeout_ms: int = 10_000
     query_pool_size: int = 10
 
+    # LLM (OpenAI 호환). 키가 없으면 AI 기능만 503. 단가는 USD / 100만 토큰 (0 = 비용 미집계).
+    llm_api_key: SecretStr | None = None
+    llm_base_url: str | None = None
+    llm_model: str = "gpt-4o-mini"
+    llm_timeout_s: float = 30.0
+    llm_input_price_per_1m: float = 0.0
+    llm_output_price_per_1m: float = 0.0
+    question_max_chars: int = 500
+
+    @field_validator("llm_api_key", "llm_base_url", mode="before")
+    @classmethod
+    def _empty_is_none(cls, v):
+        return v or None
+
     @field_validator("query_reader_password")
     @classmethod
     def _check_reader_password(cls, v: SecretStr) -> SecretStr:
