@@ -22,6 +22,7 @@ from app.llm.base import LLMMessage, LLMProvider
 from app.models.agent_run import AgentStep
 from app.models.user import User
 from app.services import chart_builder, llm_json, query_service
+from app.services.schema_context import mask_rows
 from app.services.sql_validator import ValidatedSql
 
 MAX_ATTEMPTS = 3  # 최초 생성 1회 + 자동 수정 2회
@@ -128,14 +129,6 @@ def _traced(ctx: AgentContext, name: str, fn: Callable[[State], dict[str, Any]])
     return wrapper
 
 
-def _mask(columns: list[str], rows: list[list[Any]], sensitive: frozenset[str]) -> list[list[Any]]:
-    hidden = {i for i, c in enumerate(columns) if c.lower() in sensitive}
-    out = []
-    for r in rows[:INSIGHT_ROWS]:
-        out.append(["***" if i in hidden else (str(v)[:100] if v is not None else None) for i, v in enumerate(r)])
-    return out
-
-
 def build_graph(ctx: AgentContext):
     def intent(_: State) -> dict[str, Any]:
         data = ctx.llm(
@@ -212,7 +205,7 @@ def build_graph(ctx: AgentContext):
             "sql": o.executed_sql,
             "columns": o.columns,
             "total_rows": len(o.rows),
-            "rows": _mask(o.columns, o.rows, ctx.sensitive_columns),
+            "rows": mask_rows(o.columns, o.rows, ctx.sensitive_columns, INSIGHT_ROWS),
         }
         try:
             data = ctx.llm(

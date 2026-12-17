@@ -552,6 +552,7 @@ querypilot/
 | **H** | 질문 화면(`/workspaces/:id/ask`), 사이드바 레이아웃, Linear 스타일 다크 테마 토큰 | **구현·검증됨** (vitest 16, build 통과, 브라우저로 질문·데이터 화면 확인. 질문 실행은 LLM 키 없어 미확인) |
 | **I** | Phase 4 전반: LangGraph 워크플로(intent/generate/validate/execute/analyze), 재시도 최대 2회 수정, 인사이트, `agent_runs`/`agent_steps`(0006), ADR 0007, `langgraph` 승인됨 | **구현·검증됨** (pytest 313, vitest 16, build 통과, 2026-12-17). 복합 질문 분해는 배치 J. 실제 키 스모크 통과(OpenRouter `openai/gpt-4o-mini`, 2026-12-17) |
 | **K** | Phase 5 전반: 분석 기록·즐겨찾기(0007), 결과 재실행·CSV/XLSX 내보내기, 규칙 기반 차트 추천 + Recharts, 기록 화면, ADR 0008, `recharts` 승인됨 | **구현·검증됨** (pytest 334, vitest 19, build 통과, 실제 키로 차트 화면 확인, 2026-12-17). 다음: 배치 L(보고서·대시보드), 배치 M(세션 무효화·Redis·Playwright) |
+| **L** | Phase 5 후반: 대시보드(카드=분석 재실행), 보고서(md/html, 마스킹·이스케이프), 마이그레이션 0008, ADR 0009 | **구현·검증됨** (pytest 348, vitest 25, build 통과, 2026-12-17). 다음: 배치 M(세션 무효화·Redis 레이트리밋·Playwright E2E) |
 
 > 2026-12-17 기준 B~E와 Phase 2 마무리는 모두 커밋·푸시됐다. 위 표의 "검증됨"은 실제 실행 결과다.
 > 설계안 요지: 롤은 앱 기동 시 멱등 코드로 생성(`ALTER DEFAULT PRIVILEGES`), AI SQL은 reader 엔진으로만 실행, 검증기는 파싱→단일 문장→SELECT만→테이블·컬럼 허용 목록→위험 함수→LIMIT 재작성, 기본값은 행 1,000·실행 10초·연결 10. 이번 배치는 내부 서비스 함수까지만 만들고 HTTP API는 배치 G에서 붙인다.
@@ -619,7 +620,7 @@ querypilot/
 
 ### 4-4. 문서 규칙
 
-- **ADR**: `docs/adr/NNNN-kebab-title.md`, 번호 순차 증가(현재 0001~0008 → 다음은 **0009**). 구성은 `결정` / `한계`(필요 시 `결과`). 보안·아키텍처에 영향을 주는 결정은 구현과 **같은 커밋**에 ADR을 남긴다.
+- **ADR**: `docs/adr/NNNN-kebab-title.md`, 번호 순차 증가(현재 0001~0009 → 다음은 **0010**). 구성은 `결정` / `한계`(필요 시 `결과`). 보안·아키텍처에 영향을 주는 결정은 구현과 **같은 커밋**에 ADR을 남긴다.
 - **API 변경**은 같은 커밋에서 `docs/api.md`(메서드, 경로, 설명, 성공 코드, 주요 오류 코드)를 갱신한다.
 - 구조 변경은 `docs/architecture.md`, 보안 정책 변경은 `docs/security.md`에 반영한다.
 - 한계/미완료는 숨기지 않고 ADR의 `한계`나 보고의 "남은 문제"에 적는다.

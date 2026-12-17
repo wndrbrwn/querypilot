@@ -13,7 +13,7 @@ from app.services import analysis_service, chart_builder
 router = APIRouter(prefix="/workspaces/{workspace_id}/analyses", tags=["analyses"])
 
 
-def _item(r: AgentRun) -> AnalysisItem:
+def analysis_item(r: AgentRun) -> AnalysisItem:
     return AnalysisItem(
         id=str(r.id), question=r.question, status=r.status, intent=r.intent, sql=r.sql,
         row_count=r.row_count, insight=r.insight,
@@ -32,19 +32,19 @@ def list_analyses(
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
     items, total = analysis_service.list_analyses(db, user, workspace_id, favorite, limit, offset)
-    return AnalysisList(items=[_item(r) for r in items], total=total)
+    return AnalysisList(items=[analysis_item(r) for r in items], total=total)
 
 
 @router.get("/{run_id}", response_model=AnalysisItem)
 def get_analysis(workspace_id: uuid.UUID, run_id: uuid.UUID, user: CurrentUser, db: DbSession):
-    return _item(analysis_service.get_analysis(db, user, workspace_id, run_id))
+    return analysis_item(analysis_service.get_analysis(db, user, workspace_id, run_id))
 
 
 @router.patch("/{run_id}", response_model=AnalysisItem)
 def update_favorite(
     workspace_id: uuid.UUID, run_id: uuid.UUID, body: FavoriteRequest, user: CurrentUser, db: DbSession
 ):
-    return _item(analysis_service.set_favorite(db, user, workspace_id, run_id, body.is_favorite))
+    return analysis_item(analysis_service.set_favorite(db, user, workspace_id, run_id, body.is_favorite))
 
 
 @router.get("/{run_id}/result", response_model=ResultResponse)

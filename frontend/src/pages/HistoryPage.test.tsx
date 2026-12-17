@@ -33,6 +33,7 @@ function setup(role = "owner") {
     if (url.includes("/analyses/r1/result")) return jsonResponse(RESULT);
     if (url.includes("/analyses/r1") && init?.method === "PATCH")
       return jsonResponse({ ...ITEM, is_favorite: true });
+    if (url.includes("/dashboards")) return jsonResponse([{ id: "d1", name: "매출", item_count: 0, created_at: "2026-12-17T00:00:00Z" }]);
     if (url.includes("/analyses")) return jsonResponse({ items: [ITEM], total: 1 });
     return jsonResponse({ ...WS, role });
   });
@@ -69,5 +70,25 @@ describe("HistoryPage", () => {
   it("뷰어는 즐겨찾기를 바꿀 수 없다", async () => {
     setup("viewer");
     expect(await screen.findByRole("button", { name: "즐겨찾기" })).toBeDisabled();
+  });
+});
+
+describe("HistoryPage 대시보드/보고서", () => {
+  it("선택한 분석으로 보고서를 만든다", async () => {
+    const fn = setup();
+    await userEvent.click(await screen.findByRole("checkbox", { name: /보고서에 포함/ }));
+    await userEvent.type(screen.getByLabelText("보고서 제목"), "월간");
+    await userEvent.click(screen.getByRole("button", { name: "보고서 만들기" }));
+    const post = fn.mock.calls.find((c) => c[1]?.method === "POST" && String(c[0]).endsWith("/reports"));
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ title: "월간", analysis_ids: ["r1"] });
+  });
+
+  it("분석을 대시보드에 추가한다", async () => {
+    const fn = setup();
+    await userEvent.click(await screen.findByText("지역별 주문"));
+    await userEvent.selectOptions(await screen.findByLabelText("대시보드 선택"), "d1");
+    await userEvent.click(screen.getByRole("button", { name: "대시보드에 추가" }));
+    const post = fn.mock.calls.find((c) => String(c[0]).endsWith("/dashboards/d1/items"));
+    expect(JSON.parse(String(post?.[1]?.body))).toEqual({ analysis_id: "r1" });
   });
 });

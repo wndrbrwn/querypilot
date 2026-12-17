@@ -59,6 +59,32 @@ export interface AnalysisResult {
   duration_ms: number;
   chart_spec: ChartSpec | null;
 }
+
+export interface DashboardSummary {
+  id: string;
+  name: string;
+  item_count: number;
+  created_at: string;
+}
+
+export interface DashboardItem {
+  id: string;
+  position: number;
+  analysis: AnalysisItem | null;
+}
+
+export interface DashboardDetail {
+  id: string;
+  name: string;
+  items: DashboardItem[];
+}
+
+export interface ReportSummary {
+  id: string;
+  title: string;
+  item_count: number;
+  created_at: string;
+}
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -143,6 +169,29 @@ export const api = {
     }),
   analysisResult: (workspaceId: string, id: string) =>
     request<AnalysisResult>("GET", `/workspaces/${workspaceId}/analyses/${id}/result`),
+  listDashboards: (ws: string) => request<DashboardSummary[]>("GET", `/workspaces/${ws}/dashboards`),
+  createDashboard: (ws: string, name: string) =>
+    request<DashboardSummary>("POST", `/workspaces/${ws}/dashboards`, { name }),
+  getDashboard: (ws: string, id: string) =>
+    request<DashboardDetail>("GET", `/workspaces/${ws}/dashboards/${id}`),
+  deleteDashboard: (ws: string, id: string) =>
+    request<void>("DELETE", `/workspaces/${ws}/dashboards/${id}`),
+  addDashboardItem: (ws: string, id: string, analysisId: string) =>
+    request<DashboardItem>("POST", `/workspaces/${ws}/dashboards/${id}/items`, {
+      analysis_id: analysisId,
+    }),
+  removeDashboardItem: (ws: string, id: string, itemId: string) =>
+    request<void>("DELETE", `/workspaces/${ws}/dashboards/${id}/items/${itemId}`),
+  dashboardItemResult: (ws: string, id: string, itemId: string) =>
+    request<AnalysisResult>("GET", `/workspaces/${ws}/dashboards/${id}/items/${itemId}/result`),
+  listReports: (ws: string) => request<ReportSummary[]>("GET", `/workspaces/${ws}/reports`),
+  createReport: (ws: string, title: string, analysisIds: string[]) =>
+    request<ReportSummary>("POST", `/workspaces/${ws}/reports`, {
+      title,
+      analysis_ids: analysisIds,
+    }),
+  deleteReport: (ws: string, id: string) =>
+    request<void>("DELETE", `/workspaces/${ws}/reports/${id}`),
   deleteDataSource: (workspaceId: string, sourceId: string) =>
     request<void>("DELETE", `/workspaces/${workspaceId}/data-sources/${sourceId}`),
 };
@@ -150,4 +199,8 @@ export const api = {
 /** 내보내기는 쿠키 인증 GET 이므로 일반 링크로 내려받는다 (same-origin). */
 export function exportUrl(workspaceId: string, id: string, format: "csv" | "xlsx"): string {
   return `/api/v1/workspaces/${workspaceId}/analyses/${id}/export?format=${format}`;
+}
+
+export function reportExportUrl(workspaceId: string, id: string, format: "md" | "html"): string {
+  return `/api/v1/workspaces/${workspaceId}/reports/${id}/export?format=${format}`;
 }

@@ -21,3 +21,24 @@ def build_schema_context(db: Session, workspace_id: uuid.UUID) -> str | None:
                 note = "  -- 민감 정보(결과에 그대로 노출하지 말 것)" if c.is_sensitive else ""
                 lines.append(f"  {c.name} {c.data_type}{note}")
     return "\n".join(lines) if lines else None
+
+
+def sensitive_columns(db: Session, workspace_id: uuid.UUID) -> frozenset[str]:
+    return frozenset(
+        c.name.lower()
+        for s in data_repository.list_sources(db, workspace_id)
+        for t in s.tables
+        for c in t.columns
+        if c.is_sensitive
+    )
+
+
+def mask_rows(
+    columns: list[str], rows: list[list], sensitive: frozenset[str], limit: int, cell_chars: int = 100
+) -> list[list]:
+    """민감 컬럼 값은 ***, 나머지는 문자열로 절단해 최대 limit 행만 돌려준다 (LLM·보고서 공용)."""
+    hidden = {i for i, c in enumerate(columns) if c.lower() in sensitive}
+    return [
+        ["***" if i in hidden else (str(v)[:cell_chars] if v is not None else None) for i, v in enumerate(r)]
+        for r in rows[:limit]
+    ]

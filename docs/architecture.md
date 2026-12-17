@@ -50,7 +50,7 @@ App DB                            Analytics DB
 | 2 | `data_sources`, `source_tables`, `source_columns(null_ratio, distinct_count, is_sensitive ...)`, `uploads` |
 | 3 | `query_runs`(실행·감사 기록, 구현됨), `conversations`, `queries`, `llm_calls` |
 | 4 | `agent_runs`, `agent_steps` (구현됨, 0006) |
-| 5 | 분석 기록·즐겨찾기·차트 스펙은 `agent_runs` 확장으로 구현(0007). `dashboards`, `dashboard_items`, `reports` 는 후속 |
+| 5 | 분석 기록·즐겨찾기·차트 스펙은 `agent_runs` 확장(0007), `dashboards`, `dashboard_items`, `reports`, `report_items` (0008, 구현됨) |
 | 6 | `eval_datasets`, `eval_cases`, `eval_runs`, `eval_results` |
 
 관계: `users ─< workspace_members >─ workspaces ─< data_sources ─< source_tables ─< source_columns`,

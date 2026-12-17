@@ -40,3 +40,17 @@
 | GET | /api/v1/workspaces/{id}/analyses/{run_id}/export?format=csv\|xlsx | 재실행 결과 파일 다운로드(수식 주입 완화, `X-Truncated` 헤더) | 200 | 404, 409 NO_RESULT, 422 |
 
 `POST .../query` 응답에 `chart_spec`(`{type: bar|line|pie|table, x, y[]}`)이 추가됨.
+
+## 대시보드 / 보고서
+조회는 모든 멤버, 변경은 owner/editor(viewer 403), 비멤버 404. 경로 접두어 `/api/v1/workspaces/{id}`.
+
+| Method | Path | 설명 | 성공 | 주요 오류 |
+|---|---|---|---|---|
+| POST / GET | /dashboards | 생성 `{"name"}`(1~100자) / 목록 | 201 / 200 | 403, 409 DASHBOARD_LIMIT_REACHED, 422 |
+| GET / DELETE | /dashboards/{did} | 상세(카드 메타+분석) / 삭제 | 200 / 204 | 404 DASHBOARD_NOT_FOUND |
+| POST | /dashboards/{did}/items | 카드 추가 `{"analysis_id"}` | 201 | 404, 409 NO_RESULT / DASHBOARD_FULL(12) / ITEM_EXISTS |
+| DELETE | /dashboards/{did}/items/{item_id} | 카드 제거 | 204 | 404 DASHBOARD_ITEM_NOT_FOUND |
+| GET | /dashboards/{did}/items/{item_id}/result | 카드 데이터(저장된 SQL 재실행) + chart_spec | 200 | 404, 422(검증 거부) |
+| POST / GET | /reports | 생성 `{"title","analysis_ids":[1~20]}` / 목록 | 201 / 200 | 403, 404, 409 NO_RESULT, 422 |
+| GET / DELETE | /reports/{rid} | 상세 / 삭제 | 200 / 204 | 404 REPORT_NOT_FOUND |
+| GET | /reports/{rid}/export?format=md\|html | 보고서 다운로드(마스킹·이스케이프, 분석별 오류 격리) | 200 | 404, 422 |
