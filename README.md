@@ -1,25 +1,101 @@
 # QueryPilot
 
-자연어로 질문하면 AI가 SQL을 생성·검증·실행하고 결과를 시각화해 주는 AI 데이터 분석 플랫폼.
+자연어로 질문하면 AI가 데이터 스키마를 이해하고 **SQL을 생성 → 검증 → 읽기 전용으로 실행**한 뒤, 표·차트·인사이트로 돌려주는 AI 데이터 분석 플랫폼입니다.
+핵심은 "AI가 만든 SQL을 신뢰하지 않는 것"입니다. 검증기·읽기 전용 DB 롤·실행 제한이 LLM과 독립된 코드로 겹겹이 막고, 평가 데이터셋으로 정확도와 차단률을 측정합니다.
 
-> 상태: Phase 1 / 배치 A (프로젝트 뼈대 + 인프라)
+> 상태: Phase 6 진행 중 (평가·고도화). 세부 진행은 [CLAUDE.md](CLAUDE.md) 3장, 결정 기록은 [docs/adr](docs/adr/).
 
-## 빠른 시작 (macOS, zsh)
+## 주요 기능
 
-```zsh
-cp .env.example .env
-sed -i '' "s/change-me/$(openssl rand -hex 16)/" .env   # 임의의 DB 비밀번호 생성
-alias qp='docker compose --env-file .env -f infra/docker-compose.yml'
-qp up --build -d
-curl localhost:8000/health
-curl localhost:8000/health/db
-qp exec backend pytest
+| 영역 | 내용 |
+|---|---|
+| 인증·Workspace | argon2, JWT httpOnly 쿠키 + 서버 측 세션 폐기, CSRF Origin 검사, owner/editor/viewer 역할, 비멤버는 404(존재 은닉) |
+| 데이터 | 샘플 이커머스, CSV/XLSX 업로드(매직 바이트·zip bomb·수식 주입 방어), 컬럼 프로파일링, 민감 컬럼 탐지, 미리보기 |
+| Text-to-SQL | LangGraph 워크플로(intent → generate → validate → execute → visualize → analyze), 검증 실패·실행 오류 시 최대 2회 자동 수정 |
+| SQL 안전성 | SQLGlot 검증기(SELECT만·허용 테이블/컬럼/함수·LIMIT 강제·AST 재생성) + `query_reader` 읽기 전용 롤 + 읽기 전용 트랜잭션·타임아웃 |
+| 분석 | 규칙 기반 차트 추천(Recharts), AI 인사이트, 분석 기록·즐겨찾기, CSV/XLSX 내보내기, 대시보드, Markdown/HTML 보고서 |
+| 비용·남용 방어 | Redis 레이트리밋, 사용자별 일일 토큰 상한, 모든 LLM 호출 기록(토큰·지연·비용) |
+| 평가 | 53문항 데이터셋(정확도·실행 성공률·위험 요청 차단률·지연·비용), 모델별 비교 리포트 |
+
+## 아키텍처
+
+```mermaid
+flowchart LR
+  U[사용자] --> FE[React + TS]
+  FE -->|REST| API[FastAPI]
+  API --> SVC[services]
+  SVC --> G[LangGraph 워크플로]
+  G --> LLM[LLM Provider<br/>OpenAI 호환]
+  G --> V[SQL 검증기<br/>SQLGlot]
+  V --> X[실행기<br/>읽기 전용 롤]
+  X --> AD[(분석 DB<br/>ws_&lt;id&gt; schema)]
+  SVC --> APP[(앱 DB<br/>사용자·기록·메타데이터)]
+  API --> R[(Redis<br/>레이트리밋)]
 ```
 
-중지: `qp down` (데이터까지 삭제: `qp down -v`)
+- **앱 DB와 분석 DB를 논리 분리**하고, AI가 만든 SQL은 `query_reader` 롤로만 분석 DB에서 실행합니다. 앱 DB(사용자·인증)에는 접속 자체가 불가능합니다. ([ADR 0001](docs/adr/0001-separate-app-and-analytics-db.md), [0005](docs/adr/0005-sql-safety-and-execution.md))
+- 업로드·샘플 데이터는 Workspace별 schema(`ws_<uuid>`)에 적재되어, 같은 SQL 엔진으로 조회됩니다.
+- LLM 호출은 `app/llm/` 어댑터만 거치며, 모델·공급자는 환경변수로 교체합니다.
+
+자세한 설계: [architecture](docs/architecture.md) · [security](docs/security.md) · [API](docs/api.md)
+
+## 빠른 시작 (Windows, PowerShell)
+
+필요: Docker Desktop, Node.js 20+.
+
+```powershell
+copy .env.example .env
+```
+
+`.env`에 비밀값을 채웁니다. 각각 32자 이상/16자 이상이어야 서버가 뜹니다 (`change-me*` 불가).
+
+```powershell
+$h = { -join ((1..32) | % { '{0:x2}' -f (Get-Random -Max 256) }) }
+Add-Content .env ("`nJWT_SECRET_KEY=" + (& $h))
+Add-Content .env ("`nQUERY_READER_PASSWORD=" + (& $h))
+Add-Content .env ("`nREDIS_PASSWORD=" + (& $h))
+```
+
+`POSTGRES_PASSWORD`(`change-me-db`)도 임의 값으로 바꿉니다. AI 질문을 쓰려면 `.env`의 `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`을 설정합니다(없으면 질문 API만 503).
+
+```powershell
+function qp { docker compose --env-file .env -f infra/docker-compose.yml @args }
+qp up --build -d
+qp exec backend alembic upgrade head
+cd frontend; npm install; npm run dev
+```
+
+브라우저에서 http://localhost:5173 → 가입 → Workspace 생성 → **샘플 불러오기** → 질문.
+
+## 테스트
+
+```powershell
+qp exec backend pytest            # 실제 PostgreSQL·Redis 사용 (테스트 전용 DB, 이름이 _test 가 아니면 중단)
+cd frontend; npm test; npm run build
+npm run e2e:up; npm run e2e; npm run e2e:down   # Playwright (Edge 필요, LLM은 결정적 스텁)
+```
+
+## 평가
+
+```powershell
+# 하네스 점검: 정답 SQL을 그대로 돌려주는 오라클 (비용 0)
+qp exec backend python -m app.eval run --provider oracle
+# 실제 모델 (LLM_* 설정, 비용 발생). --repeat 로 비결정성 확인
+qp exec backend python -m app.eval run --provider llm --label gpt-4o-mini --repeat 2
+qp exec backend python -m app.eval compare eval_reports/a.json eval_reports/b.json
+```
+
+판정 기준과 한계는 [ADR 0011](docs/adr/0011-evaluation-harness.md), 기준선 리포트는 [docs/eval](docs/eval/).
 
 ## 구조
-`backend/`(FastAPI) · `frontend/`(Phase 1 배치 C) · `infra/`(Docker Compose) · `docs/`(설계 문서, ADR)
+
+```
+backend/   FastAPI · SQLAlchemy 2 · Alembic · LangGraph  (api → services → repositories → models)
+frontend/  React · TypeScript · Vite · Tailwind v4 · TanStack Query · Recharts · Vitest · Playwright
+infra/     Docker Compose (postgres, redis, backend)
+docs/      architecture · security · api · adr/ · eval/
+```
 
 ## 보안 주의
-`.env`는 절대 커밋하지 않습니다. 설계는 `docs/architecture.md`, `docs/security.md`를 참고하세요.
+
+`.env`는 커밋하지 않습니다. LLM 키·DB 비밀번호는 환경변수로만 주입합니다. 취약점 모델과 한계는 [docs/security.md](docs/security.md)와 각 ADR의 "한계" 절에 정직하게 적었습니다.

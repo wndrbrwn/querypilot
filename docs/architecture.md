@@ -1,6 +1,6 @@
 # QueryPilot Architecture
 
-> 상태: Phase 0 설계 확정본. 구현하면서 변경이 생기면 `docs/adr/`에 결정 기록을 남기고 이 문서를 갱신한다.
+> 상태: Phase 0 설계 확정본 + 구현 현황(5·6장). 구현하면서 변경이 생기면 `docs/adr/`에 결정 기록을 남기고 이 문서를 갱신한다. 설계 시점과 달라진 점은 각 "구현 현황"과 ADR 이 우선한다.
 
 ## 1. 제품 정의
 
@@ -34,7 +34,7 @@ App DB                            Analytics DB
 1. **App DB와 Analytics DB를 분리한다.** AI는 Analytics DB만 조회하며 App DB에는 접근할 수 없다. MVP는 PostgreSQL 인스턴스 하나에 논리 DB 두 개로 시작하고, 롤과 연결 문자열은 처음부터 분리한다.
 2. **업로드 데이터는 Workspace별 schema(`ws_<id>`)의 테이블로 적재한다.** 샘플 데이터와 업로드 데이터를 같은 방식(SQL)으로 조회하므로 Text-to-SQL 엔진이 하나로 유지된다.
 3. **LLM 호출은 `llm/` 어댑터만 거친다.** 모델명, base_url, API 키는 환경설정으로 교체한다.
-4. **Redis는 Phase 5~6, Langfuse는 Phase 6에 도입한다.** Phase 3부터 자체 `llm_calls` 테이블로 호출 기록을 먼저 남긴다.
+4. **Redis는 Phase 5(배치 M)에 레이트리밋 전용으로 도입했다(fail-open). Langfuse는 Phase 6 후반 후보이며 도입 전 승인이 필요하다.** Phase 3부터 자체 `llm_calls` 테이블(토큰·지연·비용)과 `agent_runs/agent_steps` 로 호출·노드를 먼저 기록한다.
 
 ### 백엔드 계층 규칙
 - `api/`: HTTP 입출력만. 비즈니스 로직 금지
@@ -51,7 +51,7 @@ App DB                            Analytics DB
 | 3 | `query_runs`(실행·감사 기록, 구현됨), `conversations`, `queries`, `llm_calls` |
 | 4 | `agent_runs`, `agent_steps` (구현됨, 0006) |
 | 5 | 분석 기록·즐겨찾기·차트 스펙은 `agent_runs` 확장(0007), `dashboards`, `dashboard_items`, `reports`, `report_items` (0008, 구현됨) |
-| 6 | `eval_datasets`, `eval_cases`, `eval_runs`, `eval_results` |
+| 6 | 평가는 DB 테이블 대신 파일로 둔다(`app/eval/dataset.json`, 리포트 JSON/MD). 설계 시점의 `eval_*` 테이블은 만들지 않았다(ADR 0011). 비용 상한은 `llm_calls` 합산(ADR 0012) |
 
 관계: `users ─< workspace_members >─ workspaces ─< data_sources ─< source_tables ─< source_columns`,
 `workspaces ─< conversations ─< queries ─< query_executions / llm_calls / agent_runs ─< agent_steps`
@@ -132,3 +132,13 @@ querypilot/
 | 7 | 배포/포트폴리오 | 2주 | CI 통과, AWS 배포, README/다이어그램, 시연 영상, 면접 대비 문서 |
 
 샘플 데이터는 이커머스형(주문, 주문상세, 상품, 고객, 지역)으로 한다.
+
+### 구현 현황: Phase 3 후반 ~ Phase 6 (배치 G~O)
+- **LLM 계층(G)**: `app/llm/` — `LLMProvider.complete_json()` 한 메서드. OpenAI 호환 어댑터와 Fake/Routed Fake(테스트용). 모델·base_url·키·단가는 환경변수. 모든 호출은 `llm_calls`(토큰·지연·비용·프롬프트 SHA-256, 원문은 저장 안 함)에 기록. 스키마 컨텍스트는 메타데이터에서만 만들고 샘플 값을 프롬프트에 넣지 않는다. (ADR 0006)
+- **워크플로(I)**: LangGraph `intent → generate → validate → execute → visualize → analyze`. validate·execute 는 LLM 없는 결정적 노드로 ADR 0005 경로를 그대로 호출한다. 검증·실행 오류 시 최대 2회 재생성, 전체 `recursion_limit=20`. 설계 문서의 Schema Retrieval·Query Planning 은 별도 노드로 두지 않고 스키마 컨텍스트 + 생성 노드에 합쳤다(스키마가 작아 검색이 불필요, 복합 분해는 미구현). (ADR 0007)
+- **분석 기록·내보내기·차트(K)**: 분석 = `agent_runs` 확장, 결과 재실행(저장은 SQL, 값이 아님), CSV/XLSX 내보내기, 규칙 기반 차트 추천(ChartSpec 스키마 검증 후 Recharts). (ADR 0008)
+- **대시보드·보고서(L)**: 카드 = 저장된 분석의 재실행. 보고서 md/html 은 민감 값 마스킹·이스케이프. (ADR 0009)
+- **세션·레이트리밋·E2E(M)**: `auth_sessions`(jti) 서버 측 폐기, Redis 고정 윈도 레이트리밋, Playwright 3개(LLM 은 결정적 스텁). (ADR 0010)
+- **평가(N)**: `app/eval/` 53문항 데이터셋·러너·CLI. 파이프라인 전체를 통과시켜 결과 집합 일치로 채점하고 위험 요청 차단률을 측정한다. 구현 중 검증기의 AND/OR 오거부 버그를 발견·수정했다. (ADR 0011)
+- **비용·인젝션 방어(O)**: 사용자별 UTC 일일 토큰 상한(`llm_calls` 합산), 질문 태그 탈출 무력화. (ADR 0012)
+- **미구현/후속**: Langfuse 연동, 실제 모델 평가 결과, 복합 질문 분해, SSE 진행 스트리밍, 외부 PostgreSQL 연결, Workspace별 DB 롤 격리, 배포(Phase 7).
