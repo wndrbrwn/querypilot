@@ -27,7 +27,8 @@
 4. 실패하는 테스트가 있으면 **추측으로 고치지 말고** traceback을 읽고 실제 원인을 확인한 뒤 고친다 (아래 1장의 지침 8-5 참고).
 5. 결과를 사용자에게 한 번 보고한다 (보고 형식은 1장 지침 8장 하단). 그다음 3장의 "다음 할 일"로 간다.
 
-> (갱신) 배치 A~P 는 모두 실제 실행으로 검증됐다(3장 표). 아래 3번 명령에 `qp exec backend pytest`(401), `ruff check app tests`(통과), `npm test`(25), 그리고 E2E(`cd frontend && npm run e2e:up && npm run e2e && npm run e2e:down`, Edge 필요, 개발 DB 에 `e2e-*` 계정이 남음)가 있다.
+> (갱신) 배치 A~T 는 모두 실제 실행으로 검증됐다(3장 표). 아래 3번 명령에 `qp exec backend pytest`(413), `ruff check app tests`(통과), `npm test`(25), 그리고 E2E(`cd frontend && npm run e2e:up && npm run e2e && npm run e2e:down`, Edge 필요, 개발 DB 에 `e2e-*` 계정이 남음)가 있다.
+> GitHub Actions(`.github/workflows/ci.yml`)가 푸시마다 backend·frontend·e2e·image 4개 job 을 돌린다. 결과는 `gh run list --limit 3` 으로 확인한다.
 > 실행해서 확인한 것만 "통과"라고 보고한다.
 
 ---
@@ -531,6 +532,13 @@ querypilot/
 10. **외부 PostgreSQL 연결**의 SSRF 방어 설계 (MVP 이후).
 11. **Langfuse 도입 여부**(새 서비스): 현재 `llm_calls`·`agent_runs`·`agent_steps` 로 호출·노드·토큰·비용은 기록 중. 추가 가치(프롬프트 버전·트레이스 UI)와 외부 전송 위험을 비교해 사용자 결정.
 12. **저장소 루트 `test.csv`**: 커밋돼 있으나 용도 불명. 삭제 여부 사용자 확인.
+14. **AWS 배포 (배치 U 제안, 2026-12-17, 사용자 답변 대기)**:
+    - 구성안: ALB(HTTPS 종료) → ECS Fargate 태스크 1개(운영 이미지 그대로) → RDS PostgreSQL 17(db.t4g.micro, 사설 서브넷) + ElastiCache Redis(t4g.micro). `FORWARDED_ALLOW_IPS` 는 ALB 서브넷 CIDR.
+    - 비밀은 Secrets Manager → 태스크 정의 `secrets` 로 주입. GitHub Actions 는 OIDC 로 단기 자격증명만 받아 ECR 푸시 → `alembic upgrade head` 1회성 태스크 → 서비스 교체.
+    - IaC: **Terraform 제안**(destroy 한 번으로 정리, 업계 표준). 대안 AWS CDK(TypeScript 가능, CloudFormation 종속). **새 도구라 승인 필요.** 현재 PC 에 aws CLI·terraform 미설치.
+    - 예상 비용(추정, AWS 가격 계산기로 확인 필요): 상시 운영 월 $60~90 (ALB ~$20, Fargate ~$15~20, RDS ~$15, Redis ~$15, NAT 또는 VPC 엔드포인트 $10~35). 시연 때만 켜면 크게 감소.
+    - 단계: 배치 U 는 Terraform 코드 + `validate`/`plan` 까지. `apply`(리소스 생성)는 별도 승인. 사용자 준비물: AWS 계정·결제 수단·배포용 IAM 권한.
+    - 사용자에게 물은 것: ① Terraform vs CDK ② AWS 배포 진행 여부(대안: 시연 영상·README 마무리로 Phase 7 종료).
 13. **남은 평가 오답** (2026-12-17 재평가, `docs/eval/gpt-4o-mini-date.md`): 원인 확인 — `agg-04` 는 HAVING 그룹 수를 서브쿼리 없이 COUNT, `date-03`/`date-06` 은 모델이 2026년을 미래로 의심해 되물음. 조치: SQL 프롬프트에 그룹 수 집계 규칙, 의도·SQL 프롬프트에 오늘 날짜(UTC) 추가, 되묻기 문구를 `agent_steps.summary` 에 기록. 결과: agg-04·date-06 통과, 차단률 100% 유지, 그러나 정확도 88.2%(직전 94.1%, 단일 실행이라 잡음 큼). 새 실패: date-03(2026 하한 누락), join-08(완료 조건 임의 추가), simple-07(의도 단계가 무관한 되묻기), join-01(지역 id/이름). 의도 규칙 완화는 시도했다가 차단률이 88%로 떨어져 되돌림. **위험 요청 차단 통과의 상당수가 검증기가 아니라 의도 단계의 되묻기 덕분**이라는 점도 확인됨. 정확한 비교에는 `--repeat 3` 이상 필요(비용 승인). 모델 2종 이상 비교는 비용 승인 후.
 
 ---
@@ -601,6 +609,8 @@ querypilot/
 - **배치 H — 질문 화면**: 질문 입력 UI, 생성된 SQL·결과 표 표시, 오류 표시, (필요 시) Linear 스타일 테마 적용.
   - 완료 기준: 화면에서 질문 → SQL과 결과 표가 보임, Vitest 통과.
 - Phase 3 종료 시: 전체 테스트 + 보안 점검 + 보고.
+
+**Phase 7 남은 일 (2026-12-17 기준)**: 배치 U(AWS, 2-4장 14번, 승인 대기) → 시연 영상(사용자 녹화, 시나리오 문서는 AI 작성 가능) → Phase 7 종료 보고 → 전체 아키텍처 리뷰·면접 대비 질문(지침 8장). 비용 없이 가능한 대기 중 작업: `alembic.ini` `path_separator`(2-4장 3번), 개발 Dockerfile lock 전환(4번), `api.d.ts` 자동 생성 전환(2-2장).
 
 **Phase 4 AI Agent** (LangGraph Workflow, 의도 분석, SQL 자동 수정, 결과 해석, 재시도 한도) → **Phase 5 대시보드/분석 기록/보고서/내보내기** (+ Redis, 세션 무효화, Playwright 2~3개) → **Phase 6 평가·고도화** (평가 데이터셋, 모델 비교, Langfuse, 보안 테스트) → **Phase 7 배포·포트폴리오** (Docker 최적화, GitHub Actions CI, AWS, README, 아키텍처 다이어그램, 시연, 면접 대비 문서). 각 Phase의 범위는 1장 지침 7장을 따른다. 배치 분할은 해당 Phase 시작 시 제안한다.
 
