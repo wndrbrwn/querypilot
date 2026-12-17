@@ -36,6 +36,9 @@ services:
       POSTGRES_ANALYTICS_DB: ${POSTGRES_ANALYTICS_DB:-querypilot_analytics}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY 를 .env 에 설정하세요 (32자 이상)}
       QUERY_READER_PASSWORD: ${QUERY_READER_PASSWORD:?QUERY_READER_PASSWORD 를 .env 에 설정하세요 (16자 이상)}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
