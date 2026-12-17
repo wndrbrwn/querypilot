@@ -519,7 +519,7 @@ querypilot/
 
 ### 2-4. 아직 열려 있는 결정 (사용자와 상의해서 정한다)
 
-1. **Linear 스타일 다크 테마 적용 시점 (지침 9장).** 현재 UI는 밝은 slate/indigo 기본 스타일이며 **지침 9장을 아직 반영하지 않았다.** 언제·어떻게 적용할지(shadcn CLI 도입 여부 포함) 정해야 한다. 제안: Phase 3 프론트(질문 화면) 만들기 전에 한 번에 적용.
+1. ~~Linear 스타일 다크 테마~~: 배치 H 에서 적용됨(2026-12-17). `src/index.css` 의 `@theme` 의미 토큰(app/surface/line/fg/accent 등)만 사용하고 slate/indigo 직접 사용 금지. shadcn CLI 는 도입하지 않고 직접 작성 컴포넌트 유지.
 2. **`httpx2` 경고**: `StarletteDeprecationWarning`(httpx → httpx2 권장). 동작 영향 없음. 설치 가능 여부 미확인(`qp exec backend pip install httpx2 --dry-run`을 반드시 `qp exec`로 실행).
 3. **Alembic `path_separator` 경고**: `alembic.ini`에 `path_separator = os` 추가로 해소 가능. 미처리.
 4. **`requirements.lock.txt` / `package-lock.json`과 Dockerfile의 lock 기반 전환** 시점 (지침 3장: 버전은 잠금 파일에 기록).
@@ -549,6 +549,7 @@ querypilot/
 | **Phase 2 마무리** | `requirements.lock.txt` 갱신, `docs/architecture.md` Phase 2 반영 | **완료·푸시됨** |
 | **F** | SQL 안전성·실행 엔진 (`query_reader` 롤, SQLGlot 검증기, 실행기, `query_runs`, ADR 0005) | **구현·검증됨** (pytest 281개 통과, 2026-12-17). 사용자가 "추천대로"로 승인 → 함수 정책은 **화이트리스트**, `sqlglot` 추가. HTTP API 는 배치 G. 결정·한계는 ADR 0005 |
 | **G** | LLM 계층(`app/llm/`, OpenAI 호환 + Fake), `llm_calls`(0005), 스키마 컨텍스트, `POST .../query`, 자동 수정 1회, ADR 0006 | **구현·검증됨** (pytest 307개 통과, 2026-12-17). `openai` 승인됨. **실제 키 수동 스모크는 미실시**(사용자가 `.env` 의 `LLM_API_KEY` 설정 후 1회). 샘플 값은 프롬프트에 넣지 않음 |
+| **H** | 질문 화면(`/workspaces/:id/ask`), 사이드바 레이아웃, Linear 스타일 다크 테마 토큰 | **구현·검증됨** (vitest 16, build 통과, 브라우저로 질문·데이터 화면 확인. 질문 실행은 LLM 키 없어 미확인) |
 
 > 2026-12-17 기준 B~E와 Phase 2 마무리는 모두 커밋·푸시됐다. 위 표의 "검증됨"은 실제 실행 결과다.
 > 설계안 요지: 롤은 앱 기동 시 멱등 코드로 생성(`ALTER DEFAULT PRIVILEGES`), AI SQL은 reader 엔진으로만 실행, 검증기는 파싱→단일 문장→SELECT만→테이블·컬럼 허용 목록→위험 함수→LIMIT 재작성, 기본값은 행 1,000·실행 10초·연결 10. 이번 배치는 내부 서비스 함수까지만 만들고 HTTP API는 배치 G에서 붙인다.

@@ -39,8 +39,8 @@ export function UploadBox({ workspaceId }: { workspaceId: string }) {
   const error = localError ?? upload.error?.message ?? null;
 
   return (
-    <div className="space-y-2 rounded-md border border-slate-200 bg-white p-4">
-      <label htmlFor="data-file" className="text-sm font-medium text-slate-700">
+    <div className="space-y-2 rounded-md border border-line bg-surface p-4">
+      <label htmlFor="data-file" className="text-sm font-medium text-fg-muted">
         CSV / Excel 파일 업로드
       </label>
       <input
@@ -50,14 +50,14 @@ export function UploadBox({ workspaceId }: { workspaceId: string }) {
         accept=".csv,.xlsx"
         onChange={onChange}
         disabled={upload.isPending}
-        className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-indigo-700 hover:file:bg-indigo-100"
+        className="block w-full text-sm text-fg-muted file:mr-3 file:rounded-md file:border-0 file:bg-accent-soft file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-accent hover:file:bg-accent-soft"
       />
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-fg-subtle">
         .csv, .xlsx · 최대 10MB · 최대 50,000행 / 60컬럼. 매크로 파일(.xlsm)은 지원하지 않습니다.
       </p>
-      {upload.isPending && <p className="text-sm text-slate-500">업로드하고 분석하는 중...</p>}
+      {upload.isPending && <p className="text-sm text-fg-subtle">업로드하고 분석하는 중...</p>}
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {error}
         </p>
       )}

@@ -9,6 +9,19 @@ export type TableInfo = Schemas["TableResponse"];
 export type ColumnInfo = Schemas["ColumnResponse"];
 export type Preview = Schemas["PreviewResponse"];
 
+export interface AskResult {
+  question: string;
+  explanation: string;
+  clarification: string | null;
+  sql: string | null;
+  columns: string[];
+  rows: unknown[][];
+  truncated: boolean;
+  run_id: string | null;
+  duration_ms: number | null;
+  attempts: number;
+}
+
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -80,6 +93,8 @@ export const api = {
     request<Preview>("GET", `/workspaces/${workspaceId}/tables/${tableId}/preview?limit=${limit}`),
   uploadFile: (workspaceId: string, file: File) =>
     uploadBytes<DataSource>(`/workspaces/${workspaceId}/data-sources/upload`, file),
+  ask: (workspaceId: string, question: string) =>
+    request<AskResult>("POST", `/workspaces/${workspaceId}/query`, { question }),
   deleteDataSource: (workspaceId: string, sourceId: string) =>
     request<void>("DELETE", `/workspaces/${workspaceId}/data-sources/${sourceId}`),
 };

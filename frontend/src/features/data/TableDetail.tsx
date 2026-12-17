@@ -3,7 +3,7 @@ import { useTablePreview } from "./hooks";
 
 function formatCell(value: unknown) {
   if (value === null || value === undefined) {
-    return <span className="italic text-slate-400">NULL</span>;
+    return <span className="italic text-fg-subtle">NULL</span>;
   }
   return String(value);
 }
@@ -15,16 +15,16 @@ export function TableDetail({ workspaceId, table }: { workspaceId: string; table
     <div className="space-y-6">
       <div>
         <h2 className="text-lg font-semibold">{table.name}</h2>
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-fg-subtle">
           {table.row_count.toLocaleString("ko-KR")}행 · {table.columns.length}개 컬럼
         </p>
       </div>
 
       <section className="space-y-2">
-        <h3 className="text-sm font-medium text-slate-700">컬럼</h3>
-        <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
+        <h3 className="text-sm font-medium text-fg-muted">컬럼</h3>
+        <div className="overflow-x-auto rounded-md border border-line bg-surface">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs text-slate-500">
+            <thead className="bg-app text-xs text-fg-subtle">
               <tr>
                 <th className="px-3 py-2">이름</th>
                 <th className="px-3 py-2">타입</th>
@@ -34,11 +34,11 @@ export function TableDetail({ workspaceId, table }: { workspaceId: string; table
             </thead>
             <tbody>
               {table.columns.map((c) => (
-                <tr key={c.id} className="border-t border-slate-100">
+                <tr key={c.id} className="border-t border-line">
                   <td className="px-3 py-2 font-mono">
                     {c.name}
                     {c.is_sensitive && (
-                      <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-amber-800">
+                      <span className="ml-2 rounded bg-warn-soft px-1.5 py-0.5 text-xs text-warn">
                         민감
                       </span>
                     )}
@@ -54,17 +54,17 @@ export function TableDetail({ workspaceId, table }: { workspaceId: string; table
       </section>
 
       <section className="space-y-2">
-        <h3 className="text-sm font-medium text-slate-700">미리보기 (상위 20행)</h3>
-        {preview.isPending && <p className="text-sm text-slate-500">불러오는 중...</p>}
+        <h3 className="text-sm font-medium text-fg-muted">미리보기 (상위 20행)</h3>
+        {preview.isPending && <p className="text-sm text-fg-subtle">불러오는 중...</p>}
         {preview.error && (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="text-sm text-danger">
             {preview.error.message}
           </p>
         )}
         {preview.data && (
-          <div className="overflow-x-auto rounded-md border border-slate-200 bg-white">
+          <div className="overflow-x-auto rounded-md border border-line bg-surface">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-xs text-slate-500">
+              <thead className="bg-app text-xs text-fg-subtle">
                 <tr>
                   {preview.data.columns.map((name) => (
                     <th key={name} className="px-3 py-2 font-mono">
@@ -75,7 +75,7 @@ export function TableDetail({ workspaceId, table }: { workspaceId: string; table
               </thead>
               <tbody>
                 {preview.data.rows.map((row, i) => (
-                  <tr key={i} className="border-t border-slate-100">
+                  <tr key={i} className="border-t border-line">
                     {row.map((cell, j) => (
                       <td key={j} className="whitespace-nowrap px-3 py-2">
                         {formatCell(cell)}

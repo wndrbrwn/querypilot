@@ -16,7 +16,7 @@ export const FormField = forwardRef<HTMLInputElement, FormFieldProps>(
         <Label htmlFor={id}>{label}</Label>
         <Input id={id} ref={ref} aria-invalid={error ? true : undefined} {...props} />
         {error && (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="text-sm text-danger">
             {error}
           </p>
         )}

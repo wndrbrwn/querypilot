@@ -6,7 +6,7 @@ export function AuthLayout({ title, children }: { title: string; children: React
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
       <div className="w-full max-w-sm space-y-4">
-        <p className="text-center text-2xl font-bold text-indigo-600">QueryPilot</p>
+        <p className="text-center text-2xl font-bold text-accent">QueryPilot</p>
         <Card>
           <CardHeader>
             <CardTitle>{title}</CardTitle>

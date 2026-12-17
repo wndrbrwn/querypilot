@@ -44,16 +44,16 @@ export function LoginPage() {
           {...register("password")}
         />
         {login.error && (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="text-sm text-danger">
             {login.error.message}
           </p>
         )}
         <Button type="submit" className="w-full" disabled={login.isPending}>
           로그인
         </Button>
-        <p className="text-center text-sm text-slate-600">
+        <p className="text-center text-sm text-fg-muted">
           계정이 없으신가요?{" "}
-          <Link to="/register" className="text-indigo-600 hover:underline">
+          <Link to="/register" className="text-accent hover:underline">
             회원가입
           </Link>
         </p>
