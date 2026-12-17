@@ -554,7 +554,7 @@ querypilot/
 | **K** | Phase 5 전반: 분석 기록·즐겨찾기(0007), 결과 재실행·CSV/XLSX 내보내기, 규칙 기반 차트 추천 + Recharts, 기록 화면, ADR 0008, `recharts` 승인됨 | **구현·검증됨** (pytest 334, vitest 19, build 통과, 실제 키로 차트 화면 확인, 2026-12-17). 다음: 배치 L(보고서·대시보드), 배치 M(세션 무효화·Redis·Playwright) |
 | **L** | Phase 5 후반: 대시보드(카드=분석 재실행), 보고서(md/html, 마스킹·이스케이프), 마이그레이션 0008, ADR 0009 | **구현·검증됨** (pytest 348, vitest 25, build 통과, 2026-12-17). 다음: 배치 M(세션 무효화·Redis 레이트리밋·Playwright E2E) |
 | **M** | Phase 5 마무리: 서버 측 세션 무효화(`auth_sessions` 0009, logout/logout-all), Redis 레이트리밋(로그인·가입 IP당, 질문·업로드 사용자당), Playwright E2E 3개, ADR 0010. `redis`(서비스+패키지)·`@playwright/test` 승인됨 | **구현·검증됨** (pytest 368, vitest 25, E2E 3 passed, build 통과, 2026-12-17). Redis 는 compose 서비스(`REDIS_PASSWORD` 필수) |
-| **N** | Phase 6 전반: 평가 하네스(`app/eval/`, 38문항 데이터셋, 오라클/실모델 Provider, 리포트·비교 CLI), 검증기 AND/OR 오거부 버그 수정, ADR 0011 | **구현·검증됨** (pytest 376, 오라클 38/38, 2026-12-17). 실제 모델 평가는 미실행(비용, 사용자 승인 후 수동). 다음: 배치 O(보안 회귀·일일 토큰 상한), P(Langfuse, 도입 전 승인) |
+| **N** | Phase 6 전반: 평가 하네스(`app/eval/`, 38문항 데이터셋, 오라클/실모델 Provider, 리포트·비교 CLI), 검증기 AND/OR 오거부 버그 수정, ADR 0011 | **구현·검증됨** (pytest 376, 오라클 38/38, 2026-12-17). 실모델 1회 평가 완료(gpt-4o-mini 정확도 85.3%, 차단률 100%, $0.008, `docs/eval/gpt-4o-mini-baseline.md`; 실패 원인 대부분이 컬럼 값 미제공 → 프롬프트에 비민감 저카디널리티 값 포함은 정책 변경이라 승인 대기). 다음: 배치 O(보안 회귀·일일 토큰 상한), P(Langfuse, 도입 전 승인) |
 | **O** | Phase 6: 사용자당 일일 토큰 상한(`llm_calls` 집계, 429 `DAILY_TOKEN_LIMIT`, 마이그레이션 0010), 질문 태그 탈출 방어, 인젝션 회귀 테스트, ADR 0012 | **구현·검증됨** (pytest 387, 2026-12-17; 이후 평가 53문항·린트 정리로 pytest 388, ruff 통과). 다음: 배치 P(Langfuse, 도입 전 승인) 또는 실모델 평가 |
 
 > 2026-12-17 기준 B~E와 Phase 2 마무리는 모두 커밋·푸시됐다. 위 표의 "검증됨"은 실제 실행 결과다.
