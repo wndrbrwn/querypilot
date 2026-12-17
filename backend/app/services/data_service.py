@@ -8,8 +8,10 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError, ProgrammingError
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.errors import AppError
 from app.db.identifiers import quote_ident
+from app.db.workspace_roles import ensure_workspace_schema
 from app.models.data_source import KIND_SAMPLE, DataSource
 from app.models.user import User
 from app.models.workspace import ROLE_EDITOR, ROLE_OWNER
@@ -47,7 +49,7 @@ def load_sample(
     schema = schema_name_for(ws.id)
     try:
         with analytics.begin() as conn:
-            conn.execute(text(f"CREATE SCHEMA IF NOT EXISTS {quote_ident(schema)}"))
+            ensure_workspace_schema(conn, schema, get_settings())  # schema + Workspace 롤(ADR 0017)
             sample_data.create_and_load(conn, schema)
             profiles = profiling.profile_tables(conn, schema, sample_data.TABLE_NAMES)
     except ProgrammingError as e:

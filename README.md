@@ -3,7 +3,7 @@
 자연어로 질문하면 AI가 데이터 스키마를 이해하고 **SQL을 생성 → 검증 → 읽기 전용으로 실행**한 뒤, 표·차트·인사이트로 돌려주는 AI 데이터 분석 플랫폼입니다.
 핵심은 "AI가 만든 SQL을 신뢰하지 않는 것"입니다. 검증기·읽기 전용 DB 롤·실행 제한이 LLM과 독립된 코드로 겹겹이 막고, 평가 데이터셋으로 정확도와 차단률을 측정합니다.
 
-> 상태: Phase 7 진행 중 (CI·운영 이미지·보안 헤더 완료, AWS 배포 전). 세부 진행은 [CLAUDE.md](CLAUDE.md) 3장, 결정 기록은 [docs/adr](docs/adr/).
+> 상태: Phase 7 진행 중 (CI·운영 이미지·보안 헤더·AWS Terraform 코드 완료, 실제 AWS 배포 전). 세부 진행은 [CLAUDE.md](CLAUDE.md) 3장, 결정 기록은 [docs/adr](docs/adr/).
 
 ## 주요 기능
 
@@ -12,7 +12,7 @@
 | 인증·Workspace | argon2, JWT httpOnly 쿠키 + 서버 측 세션 폐기, CSRF Origin 검사, owner/editor/viewer 역할, 비멤버는 404(존재 은닉) |
 | 데이터 | 샘플 이커머스, CSV/XLSX 업로드(매직 바이트·zip bomb·수식 주입 방어), 컬럼 프로파일링, 민감 컬럼 탐지, 미리보기 |
 | Text-to-SQL | LangGraph 워크플로(intent → generate → validate → execute → visualize → analyze), 검증 실패·실행 오류 시 최대 2회 자동 수정 |
-| SQL 안전성 | SQLGlot 검증기(SELECT만·허용 테이블/컬럼/함수·LIMIT 강제·AST 재생성) + `query_reader` 읽기 전용 롤 + 읽기 전용 트랜잭션·타임아웃 |
+| SQL 안전성 | SQLGlot 검증기(SELECT만·허용 테이블/컬럼/함수·LIMIT 강제·AST 재생성) + `query_reader` 읽기 전용 롤 + Workspace 별 DB 롤(`SET LOCAL ROLE`) + 읽기 전용 트랜잭션·타임아웃 |
 | 분석 | 규칙 기반 차트 추천(Recharts), AI 인사이트, 분석 기록·즐겨찾기, CSV/XLSX 내보내기, 대시보드, Markdown/HTML 보고서 |
 | 비용·남용 방어 | Redis 레이트리밋, 사용자별 일일 토큰 상한, 모든 LLM 호출 기록(토큰·지연·비용) |
 | 평가 | 53문항 데이터셋(정확도·실행 성공률·위험 요청 차단률·지연·비용), 모델별 비교 리포트 |

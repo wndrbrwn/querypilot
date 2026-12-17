@@ -98,7 +98,7 @@ querypilot/
 - 검증: pytest 111개, Vitest 13개, 브라우저 수동 시나리오(가입 → Workspace → 샘플 → CSV/XLSX 업로드 → 삭제) 통과 (2026-12-17).
 
 ### 구현 현황: Phase 3 배치 F (SQL 안전성·실행 엔진)
-- `app/db/reader_role.py`: 앱 기동 시 읽기 전용 롤 `query_reader` 를 멱등 생성(분석 DB 에만 CONNECT, SELECT 만). `get_reader_engine()` 은 AI SQL 전용이며 소유자 엔진과 분리된다.
+- `app/db/reader_role.py`: 앱 기동 시 읽기 전용 롤 `query_reader` 를 멱등 생성(분석 DB 에만 CONNECT). `app/db/workspace_roles.py`: Workspace 별 롤 `qp_ws_<hex>`(자기 schema SELECT 만), 실행기는 `SET LOCAL ROLE` 로 전환(ADR 0017). `get_reader_engine()` 은 AI SQL 전용이며 소유자 엔진과 분리된다.
 - `app/services/sql_validator.py`: SQLGlot 기반 검증기(SELECT 만, 테이블·컬럼·함수 허용 목록, LIMIT 강제, AST 재생성). `sql_executor.py`: 읽기 전용 트랜잭션·타임아웃·행 상한. `query_service.run_sql`: 멤버십 → 검증 → 실행 → `query_runs` 기록.
 - 앱 DB 에 `query_runs` 추가(마이그레이션 0004). 설계상의 `query_executions`/`audit_logs` 를 하나로 합쳤다. HTTP API 는 배치 G 에서 붙인다. 결정과 한계는 ADR 0005.
 - 검증: pytest 281개 통과 (2026-12-17).
@@ -149,4 +149,4 @@ querypilot/
 - **CI(Q)**: GitHub Actions `backend`(실제 PostgreSQL·Redis 서비스, lock 설치, ruff, pytest) · `frontend`(vitest, build) · `e2e`(compose + LLM 스텁 + Playwright chromium) · `image`(운영 이미지 스모크). 비밀값 없이 CI 전용 더미 값만 사용.
 - **운영 이미지(R)**: `infra/Dockerfile` 3단계, 런타임 의존성만 lock 고정 설치, 비root. FastAPI 가 프론트 정적 빌드를 같은 origin 으로 서빙(쿠키·CSRF 모델 유지), production 에서 `/docs` 비활성화, 마이그레이션은 기동과 분리(`migrate` 1회). (ADR 0014)
 - **브라우저 보안·프록시(S)**: 모든 응답에 CSP·nosniff·X-Frame-Options 등, 운영 HSTS. `X-Forwarded-For` 는 `FORWARDED_ALLOW_IPS` 의 프록시만 신뢰. (ADR 0015)
-- **미구현/후속**: Langfuse 연동, 모델 2종 이상 비교, 복합 질문 분해, SSE 진행 스트리밍, 외부 PostgreSQL 연결, Workspace별 DB 롤 격리, AWS 배포.
+- **미구현/후속**: Langfuse 연동, 모델 2종 이상 비교, 복합 질문 분해, SSE 진행 스트리밍, 외부 PostgreSQL 연결, AWS 실제 배포(코드는 완료, ADR 0016).

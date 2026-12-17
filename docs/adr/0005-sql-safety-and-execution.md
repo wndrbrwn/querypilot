@@ -5,7 +5,7 @@
 - **읽기 전용 롤 `query_reader`** (`app/db/reader_role.py`): 앱 기동 시(lifespan) 멱등으로 생성·갱신하며 실패하면 기동을 중단한다(fail closed).
   - 슈퍼유저/CREATEDB/CREATEROLE/REPLICATION/BYPASSRLS 없음, `default_transaction_read_only=on`, `statement_timeout` 롤 기본값.
   - `PUBLIC` 의 CONNECT 를 회수하고 분석 DB 에만 CONNECT 를 부여 → 앱 DB(users 등)에는 접속 자체가 불가.
-  - `ALTER DEFAULT PRIVILEGES` 로 앞으로 만들어질 Workspace schema/테이블에 USAGE·SELECT 만 부여하고, 이미 있는 `ws_*` schema 에도 같은 권한을 적용.
+  - (ADR 0017 로 변경) Workspace schema 는 직접 읽지 못하고, 실행 시 Workspace 롤로 `SET LOCAL ROLE` 한다.
   - 비밀번호는 `QUERY_READER_PASSWORD`(16자 이상, `change-me*` 거부). 식별자·비밀번호 인용은 `psycopg.sql` 에 맡긴다.
   - 테스트는 `query_reader_test` 롤을 써서 같은 클러스터의 개발 서버 롤과 비밀번호가 충돌하지 않게 한다.
 - **엔진 분리:** AI SQL 은 `get_reader_engine()` 으로만 실행한다. 소유자 엔진(`get_analytics_engine`)은 적재·삭제·미리보기용으로만 쓴다. 연결 옵션(읽기 전용, `statement_timeout`, `lock_timeout`, `idle_in_transaction_session_timeout`, `search_path=pg_catalog`)을 롤 설정과 별개로 한 번 더 건다. 풀 크기는 10, 초과 대기는 5초.
@@ -30,7 +30,7 @@
 - 서비스 테스트: 기록(성공·거부·오류·타임아웃·잘림), 비멤버 404, viewer 허용, 다른 Workspace schema 거부.
 
 ## 한계
-- **Workspace 간 격리는 DB 권한이 아니라 검증기에 의존한다.** `query_reader` 는 모든 `ws_*` schema 를 SELECT 할 수 있다. 검증기가 뚫리면 다른 Workspace 데이터가 보일 수 있다. 필요해지면 Workspace 별 롤(`SET LOCAL ROLE`)로 DB 레벨 격리를 추가한다.
+- ~~Workspace 간 격리는 검증기에 의존한다~~ → ADR 0017 에서 Workspace 별 롤(`SET LOCAL ROLE`)로 DB 레벨 격리를 추가했다.
 - `query_reader` 는 PUBLIC 기본 권한으로 `pg_catalog`/`information_schema` 를 읽을 수 있다. 검증기가 막고 있을 뿐이다.
 - **민감 컬럼(`is_sensitive`)은 SQL 에서 막지 않는다.** 질문 결과에 이메일 등이 나올 수 있다. 마스킹/차단 정책은 열린 결정(CLAUDE.md 2-4-9)이다.
 - 클라이언트 측 커서라 결과 전체가 서버 메모리에 올라온다. 행 수는 LIMIT 으로 묶여 있지만 바이트 상한(넓은 텍스트 컬럼)은 아직 없다.

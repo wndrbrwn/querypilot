@@ -7,7 +7,7 @@ import uuid
 
 import pytest
 from sqlalchemy import create_engine, select, text
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from app.core.config import get_settings
 from app.core.errors import AppError
@@ -51,11 +51,54 @@ def setup(client, db_session):
 # ---------- DB 롤 권한 ----------
 
 
-def test_reader_can_select_workspace_tables(setup, reader_engine):
+def test_reader_alone_cannot_read_workspace_tables(setup, reader_engine):
+    # query_reader 는 Workspace 롤을 상속하지 않는다(INHERIT FALSE). SET ROLE 없이는 permission denied
     _, ws_id = setup
     with reader_engine.connect() as conn:
-        n = conn.scalar(text(f'SELECT count(*) FROM "{schema_of(ws_id)}"."orders"'))
-    assert n == 1500
+        with pytest.raises(ProgrammingError):
+            conn.execute(text(f'SELECT count(*) FROM "{schema_of(ws_id)}"."orders"'))
+
+
+def test_workspace_role_can_select_own_tables(setup, reader_engine):
+    _, ws_id = setup
+    s = schema_of(ws_id)
+    result = sql_executor.execute(
+        reader_engine, raw(f'SELECT count(*) FROM "{s}"."orders"'), 10, 5000, schema=s
+    )
+    assert result.rows == [[1500]]
+
+
+def test_workspace_role_cannot_read_other_workspace(client, setup, reader_engine, analytics_engine):
+    # 검증기를 우회해 다른 Workspace 의 테이블을 직접 지목해도 DB 권한이 막는다 (ADR 0017)
+    _, ws_a = setup
+    client.post("/api/v1/auth/logout")
+    signup(client, "b@example.com")
+    ws_b = make_ws_with_sample(client)
+    sql = f'SELECT count(*) FROM "{schema_of(ws_b)}"."orders"'
+    with pytest.raises(sql_executor.SqlExecutionError) as info:
+        sql_executor.execute(reader_engine, raw(sql), 10, 5000, schema=schema_of(ws_a))
+    assert info.value.code == "QUERY_FAILED" and "permission denied" in info.value.detail
+
+
+def test_executor_rejects_malformed_schema(reader_engine):
+    with pytest.raises(ValueError):
+        sql_executor.execute(reader_engine, raw("SELECT 1"), 10, 1000, schema="public; DROP")
+
+
+def test_ensure_query_reader_migrates_old_grants(setup, analytics_engine, engine):
+    # 예전 구조(reader 가 schema 를 직접 읽음)에서 기동하면 직접 권한이 회수되고 Workspace 롤이 생긴다
+    from app.db.reader_role import ensure_query_reader
+
+    _, ws_id = setup
+    s = schema_of(ws_id)
+    reader = get_settings().query_reader_user
+    with analytics_engine.begin() as conn:
+        conn.execute(text(f'GRANT USAGE ON SCHEMA "{s}" TO {reader}'))
+        conn.execute(text(f'GRANT SELECT ON ALL TABLES IN SCHEMA "{s}" TO {reader}'))
+    ensure_query_reader(analytics_engine, get_settings())
+    with analytics_engine.connect() as conn:
+        assert not conn.scalar(text(f"SELECT has_schema_privilege('{reader}', '{s}', 'USAGE')"))
+        assert conn.scalar(text(f"SELECT has_schema_privilege('qp_{s}', '{s}', 'USAGE')"))
 
 
 def test_reader_sees_tables_created_after_role(setup, analytics_engine, reader_engine):
@@ -65,8 +108,9 @@ def test_reader_sees_tables_created_after_role(setup, analytics_engine, reader_e
     with analytics_engine.begin() as conn:
         conn.execute(text(f'CREATE TABLE "{s}"."late" (a integer)'))
         conn.execute(text(f'INSERT INTO "{s}"."late" VALUES (1)'))
-    with reader_engine.connect() as conn:
-        assert conn.scalar(text(f'SELECT a FROM "{s}"."late"')) == 1
+    assert sql_executor.execute(
+        reader_engine, raw(f'SELECT a FROM "{s}"."late"'), 10, 5000, schema=s
+    ).rows == [[1]]
 
 
 @pytest.mark.parametrize(
@@ -95,7 +139,7 @@ def test_reader_role_cannot_write_or_escalate(setup, reader_engine, analytics_en
     _, ws_id = setup
     s = schema_of(ws_id)
     with pytest.raises(sql_executor.SqlExecutionError) as info:
-        sql_executor.execute(reader_engine, raw(template.format(s=s)), 1000, 5000)
+        sql_executor.execute(reader_engine, raw(template.format(s=s)), 1000, 5000, schema=s)
     assert info.value.code == "QUERY_FAILED"
     with analytics_engine.connect() as conn:  # 데이터는 그대로
         assert conn.scalar(text(f'SELECT count(*) FROM "{s}"."orders"')) == 1500
@@ -139,7 +183,7 @@ def test_ensure_query_reader_is_idempotent(analytics_engine):
 def test_executor_returns_columns_and_rows(setup, reader_engine):
     _, ws_id = setup
     sql = f'SELECT id, name FROM "{schema_of(ws_id)}"."regions" ORDER BY id LIMIT 3'
-    result = sql_executor.execute(reader_engine, raw(sql), 1000, 5000)
+    result = sql_executor.execute(reader_engine, raw(sql), 1000, 5000, schema=schema_of(ws_id))
     assert result.columns == ["id", "name"]
     assert len(result.rows) == 3 and not result.truncated
 
@@ -147,7 +191,7 @@ def test_executor_returns_columns_and_rows(setup, reader_engine):
 def test_executor_flags_truncation(setup, reader_engine):
     _, ws_id = setup
     sql = f'SELECT id FROM "{schema_of(ws_id)}"."orders" ORDER BY id'
-    result = sql_executor.execute(reader_engine, raw(sql), 10, 5000)
+    result = sql_executor.execute(reader_engine, raw(sql), 10, 5000, schema=schema_of(ws_id))
     assert len(result.rows) == 10 and result.truncated
 
 
@@ -156,7 +200,7 @@ def test_executor_handles_percent_and_colon_in_sql(setup, reader_engine):
     _, ws_id = setup
     table = f'"{schema_of(ws_id)}"."customers"'
     sql = f"SELECT count(*) FROM {table} WHERE name LIKE '%a%' OR name = 'x:y'"
-    result = sql_executor.execute(reader_engine, raw(sql), 1000, 5000)
+    result = sql_executor.execute(reader_engine, raw(sql), 1000, 5000, schema=schema_of(ws_id))
     assert result.rows[0][0] >= 0
 
 
@@ -165,7 +209,7 @@ def test_executor_timeout(setup, reader_engine):
     s = schema_of(ws_id)
     sql = f'SELECT count(*) FROM "{s}"."orders" a, "{s}"."orders" b, "{s}"."orders" c'
     with pytest.raises(sql_executor.SqlExecutionError) as info:
-        sql_executor.execute(reader_engine, raw(sql), 1000, 200)
+        sql_executor.execute(reader_engine, raw(sql), 1000, 200, schema=s)
     assert info.value.code == "QUERY_TIMEOUT" and info.value.timed_out
 
 
@@ -173,8 +217,8 @@ def test_pool_recovers_after_errors(setup, reader_engine):
     _, ws_id = setup
     for _ in range(reader_engine.pool.size() + 3):
         with pytest.raises(sql_executor.SqlExecutionError):
-            sql_executor.execute(reader_engine, raw("SELECT 1/0"), 10, 1000)
-    assert sql_executor.execute(reader_engine, raw("SELECT 1"), 10, 1000).rows == [[1]]
+            sql_executor.execute(reader_engine, raw("SELECT 1/0"), 10, 1000, schema=schema_of(ws_id))
+    assert sql_executor.execute(reader_engine, raw("SELECT 1"), 10, 1000, schema=schema_of(ws_id)).rows == [[1]]
 
 
 # ---------- 서비스 (검증 + 실행 + 기록) ----------

@@ -16,6 +16,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 from app.db.identifiers import quote_ident
+from app.db.workspace_roles import role_for_schema
 from app.repositories import data_repository
 
 MAX_DISTINCT = 20
@@ -60,6 +61,9 @@ def ensure_value_samples(db: Session, reader: Engine, workspace_id: uuid.UUID) -
                     f"ORDER BY 1 LIMIT {MAX_DISTINCT + 1}"
                 )
                 with reader.connect() as conn:
+                    # AI SQL 과 같은 Workspace 롤로만 읽는다(ADR 0017)
+                    role = quote_ident(role_for_schema(source.schema_name))
+                    conn.execute(text(f"SET LOCAL ROLE {role}"))
                     values = [r[0] for r in conn.execute(text(sql)).all()]
                     conn.rollback()
                 col.value_samples = values if _acceptable(values) else []

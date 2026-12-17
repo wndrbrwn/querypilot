@@ -1,6 +1,6 @@
 """검증을 통과한 SQL 을 읽기 전용 엔진으로 실행합니다.
 
-방어선(위에서 아래로): 검증기 → query_reader 롤(SELECT 만) → READ ONLY 트랜잭션 →
+방어선(위에서 아래로): 검증기 → Workspace 롤(자기 schema SELECT 만, ADR 0017) → READ ONLY 트랜잭션 →
 statement_timeout → 행 상한(LIMIT + fetchmany). 트랜잭션은 항상 롤백하고 커밋하지 않습니다.
 """
 
@@ -10,9 +10,11 @@ from dataclasses import dataclass
 from typing import Any
 
 import psycopg
+from psycopg import sql
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import DBAPIError
 
+from app.db.workspace_roles import role_for_schema
 from app.services.sql_validator import ValidatedSql
 
 logger = logging.getLogger(__name__)
@@ -37,7 +39,11 @@ class QueryResult:
     duration_ms: int
 
 
-def execute(engine: Engine, validated: ValidatedSql, max_rows: int, timeout_ms: int) -> QueryResult:
+def execute(
+    engine: Engine, validated: ValidatedSql, max_rows: int, timeout_ms: int, *, schema: str
+) -> QueryResult:
+    """schema: 이 쿼리를 실행할 Workspace schema. 그 Workspace 롤로 바꿔 실행한다(ADR 0017)."""
+    role = sql.Identifier(role_for_schema(schema))  # 형식이 틀리면 ValueError (실행 전)
     started = time.perf_counter()
     try:
         with engine.connect() as conn:
@@ -47,6 +53,8 @@ def execute(engine: Engine, validated: ValidatedSql, max_rows: int, timeout_ms: 
             try:
                 with dbapi.cursor() as cur:  # type: ignore[union-attr]
                     cur.execute("SET TRANSACTION READ ONLY")
+                    # 이 트랜잭션 동안만 Workspace 롤: 다른 Workspace schema 는 DB 가 거부한다
+                    cur.execute(sql.SQL("SET LOCAL ROLE {}").format(role))
                     cur.execute(f"SET LOCAL statement_timeout = {int(timeout_ms)}")
                     cur.execute(validated.sql)
                     columns = [d.name for d in (cur.description or [])]

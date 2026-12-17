@@ -27,6 +27,7 @@ from app.models.agent_run import AgentRun
 from app.models.llm_call import LLMCall
 from app.models.user import User
 from app.services import query_service, sql_executor, text_to_sql_service
+from app.services.data_service import schema_name_for
 from app.services.sql_validator import validate_sql
 
 DATASET_PATH = Path(__file__).with_name("dataset.json")
@@ -109,7 +110,10 @@ class EvalReport:
 def _gold_rows(db: Session, reader: Engine, ws_id: uuid.UUID, sql: str) -> list[list[Any]]:
     settings = get_settings()
     validated = validate_sql(sql, query_service.build_policy(db, ws_id), settings.query_max_rows)
-    return sql_executor.execute(reader, validated, settings.query_max_rows, settings.query_timeout_ms).rows
+    return sql_executor.execute(
+        reader, validated, settings.query_max_rows, settings.query_timeout_ms,
+        schema=schema_name_for(ws_id),
+    ).rows  # fmt: skip
 
 
 def _usage(db: Session, run_id: uuid.UUID) -> tuple[int, int, float]:

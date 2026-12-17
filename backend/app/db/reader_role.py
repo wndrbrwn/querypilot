@@ -3,23 +3,22 @@
 앱 기동 시 멱등으로 실행합니다 (몇 번을 실행해도 같은 상태). 이 롤은
 - 분석 DB에만 접속할 수 있고 (앱 DB의 users 등에는 CONNECT 자체가 없음),
 - 쓰기·DDL 권한이 전혀 없으며 (default_transaction_read_only 도 켜 둠),
-- Workspace schema(ws_<hex>)의 테이블 SELECT 만 가능합니다.
+- 스스로는 어떤 Workspace schema 도 읽지 못하고, 실행 시 `SET LOCAL ROLE` 로 해당 Workspace 롤로 바꿔야 합니다(ADR 0017).
 
 SQL 검증기가 뚫려도 DB 권한이 마지막 방어선이 되도록 하는 것이 목적입니다.
 식별자·비밀번호는 psycopg.sql 로 조합해 따옴표 처리를 라이브러리에 맡깁니다.
 """
 
 import logging
-import re
 
 from psycopg import sql
 from sqlalchemy.engine import Connection, Engine
 
 from app.core.config import Settings
+from app.db.workspace_roles import WS_SCHEMA_RE as _WS_SCHEMA_RE
+from app.db.workspace_roles import ensure_workspace_schema
 
 logger = logging.getLogger(__name__)
-
-_WS_SCHEMA_RE = re.compile(r"ws_[0-9a-f]{32}")
 
 
 def _execute(conn: Connection, query: sql.Composable) -> None:
@@ -76,27 +75,21 @@ def ensure_query_reader(owner_engine: Engine, settings: Settings) -> None:
         # public schema 에서 객체 생성 금지 (PG 15 미만 기본값 대비)
         _execute(conn, sql.SQL("REVOKE CREATE ON SCHEMA public FROM PUBLIC"))
 
-        # 앞으로 만들어질 Workspace schema/테이블에 자동으로 SELECT 만 부여
+        # Workspace schema 는 reader 가 직접 읽지 않는다(ADR 0017). 예전 구조의 전역 기본 권한을 회수하고,
+        # 기존 schema 마다 Workspace 롤을 만들어 그 롤로만 읽게 한다.
         _execute(
             conn,
-            sql.SQL("ALTER DEFAULT PRIVILEGES FOR ROLE {} GRANT USAGE ON SCHEMAS TO {}").format(
+            sql.SQL("ALTER DEFAULT PRIVILEGES FOR ROLE {} REVOKE USAGE ON SCHEMAS FROM {}").format(
                 owner, role
             ),
         )
         _execute(
             conn,
-            sql.SQL("ALTER DEFAULT PRIVILEGES FOR ROLE {} GRANT SELECT ON TABLES TO {}").format(
+            sql.SQL("ALTER DEFAULT PRIVILEGES FOR ROLE {} REVOKE SELECT ON TABLES FROM {}").format(
                 owner, role
             ),
         )
-
-        # 이미 존재하는 Workspace schema 에도 동일하게 적용
         for (schema,) in _fetch_all(conn, "SELECT nspname FROM pg_namespace"):
             if _WS_SCHEMA_RE.fullmatch(schema):
-                ident = sql.Identifier(schema)
-                _execute(conn, sql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(ident, role))
-                _execute(
-                    conn,
-                    sql.SQL("GRANT SELECT ON ALL TABLES IN SCHEMA {} TO {}").format(ident, role),
-                )
+                ensure_workspace_schema(conn, schema, settings)
     logger.info("query reader role ensured")
