@@ -1,11 +1,14 @@
 """OpenAI 호환 공급자. base_url 과 모델은 설정으로 바꿉니다."""
 
+import logging
 import time
 
 import openai
 
 from app.core.config import Settings
 from app.llm.base import LLMError, LLMMessage, LLMResult
+
+logger = logging.getLogger(__name__)
 
 
 class OpenAICompatibleProvider:
@@ -32,6 +35,9 @@ class OpenAICompatibleProvider:
             raise LLMError("LLM_TIMEOUT", "AI 응답 시간이 초과되었습니다.") from None
         except openai.OpenAIError as e:
             # 키·내부 URL 이 섞일 수 있어 예외 문자열 대신 클래스 이름만 기록합니다.
+            logger.warning(
+                "llm call failed: %s status=%s", type(e).__name__, getattr(e, "status_code", None)
+            )
             raise LLMError("LLM_FAILED", "AI 호출에 실패했습니다.", type(e).__name__) from None
         usage = resp.usage
         return LLMResult(
