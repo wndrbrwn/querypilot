@@ -73,3 +73,15 @@ def check_connection(engine: Engine) -> bool:
     except Exception:
         logger.warning("database connection check failed", exc_info=True)
         return False
+
+
+def release_connection(db: Session) -> None:
+    """읽기만 한 트랜잭션을 끝내 앱 DB 연결을 풀에 돌려준다.
+
+    부하 테스트(infra/loadtest)에서 찾은 문제: 동기 엔드포인트는 인증 의존성과 본문이 각각 스레드풀(40)을
+    따로 잡는다. 인증에서 연 읽기 트랜잭션이 본문 스레드를 기다리는 동안, 또 LLM 응답(수 초)을 기다리는
+    동안 연결이 "idle in transaction" 으로 묶여 동시 60건에서 풀(15)이 고갈돼 500 이 났다.
+    쓰기는 단계마다 이미 커밋하므로, 플러시되지 않은 변경이 없을 때만 트랜잭션을 끝낸다.
+    """
+    if db.in_transaction() and not (db.new or db.dirty or db.deleted):
+        db.commit()
