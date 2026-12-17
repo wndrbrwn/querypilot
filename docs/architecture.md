@@ -149,4 +149,10 @@ querypilot/
 - **CI(Q)**: GitHub Actions `backend`(실제 PostgreSQL·Redis 서비스, lock 설치, ruff, pytest) · `frontend`(vitest, build) · `e2e`(compose + LLM 스텁 + Playwright chromium) · `image`(운영 이미지 스모크). 비밀값 없이 CI 전용 더미 값만 사용.
 - **운영 이미지(R)**: `infra/Dockerfile` 3단계, 런타임 의존성만 lock 고정 설치, 비root. FastAPI 가 프론트 정적 빌드를 같은 origin 으로 서빙(쿠키·CSRF 모델 유지), production 에서 `/docs` 비활성화, 마이그레이션은 기동과 분리(`migrate` 1회). (ADR 0014)
 - **브라우저 보안·프록시(S)**: 모든 응답에 CSP·nosniff·X-Frame-Options 등, 운영 HSTS. `X-Forwarded-For` 는 `FORWARDED_ALLOW_IPS` 의 프록시만 신뢰. (ADR 0015)
+### 구현 현황: Phase 7 후반 (배치 U~AA)
+- **AWS(U)**: Terraform — CloudFront(HTTPS) → VPC 오리진 → 내부 ALB → ECS Fargate(앱 + Redis 사이드카) → RDS PostgreSQL 17. 비밀은 write-only 인자로 state 에 남기지 않음, 배포는 수동 GitHub Actions(OIDC). 실제 `apply` 는 미실행. (ADR 0016, `docs/deploy-aws.md`)
+- **API 타입 자동 생성(V)**: `api.d.ts` 를 OpenAPI 에서 생성, CI 가 불일치 검사.
+- **Workspace DB 롤(W)**: Workspace 마다 `qp_ws_<hex>` 롤, 실행기가 `SET LOCAL ROLE` → 검증기를 우회해도 다른 Workspace 테이블은 DB 가 거부. (ADR 0017)
+- **리뷰·운영 보강(X~Z)**: 시연 시나리오, 아키텍처 리뷰(`docs/architecture-review.md`), 결과 바이트 상한, 중단된 실행 기록 정리, 프롬프트 파일 분리·내용 해시 버전 기록. (ADR 0018)
+- **부하 테스트(AA)**: LLM 지연 스텁으로 동시 60건에서 앱 DB 풀 고갈 발견 → LLM 호출 전·인증 직후 읽기 트랜잭션 반환으로 해결, 동시 100건 무오류. (`docs/performance.md`)
 - **미구현/후속**: Langfuse 연동, 모델 2종 이상 비교, 복합 질문 분해, SSE 진행 스트리밍, 외부 PostgreSQL 연결, AWS 실제 배포(코드는 완료, ADR 0016).

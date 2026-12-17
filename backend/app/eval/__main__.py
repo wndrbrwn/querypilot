@@ -67,6 +67,7 @@ def _cmd_run(args) -> int:
             db, get_reader_engine(), provider, user, ws_id, cases,
             label=args.label or args.provider, model=model,
             repeat=args.repeat,
+            provider_retries=args.provider_retries, backoff_s=args.backoff,
             created_at=datetime.now(UTC).isoformat(timespec="seconds"),
         )  # fmt: skip
     finally:
@@ -97,6 +98,8 @@ def main() -> int:
     r.add_argument("--provider", choices=["oracle", "llm"], default="oracle")
     r.add_argument("--label")
     r.add_argument("--repeat", type=int, default=1, help="케이스 반복 횟수(비결정적 모델의 편차 확인)")
+    r.add_argument("--provider-retries", type=int, default=3, help="공급자 장애 시 같은 케이스 재시도 횟수")
+    r.add_argument("--backoff", type=float, default=15.0, help="재시도 대기(초), 매번 2배")
     r.add_argument("--only", nargs="*", help="카테고리 또는 case id")
     r.add_argument("--out", default="eval_reports")
     r.set_defaults(fn=_cmd_run)

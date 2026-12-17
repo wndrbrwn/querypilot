@@ -132,3 +132,42 @@ def test_repeat_runs_each_case_and_flags_flaky(eval_ctx):
     rep = runner.run_eval(db, reader, Flip(), user, ws_id, [case], "t", "m", "now", repeat=4)
     assert [r.passed for r in rep.results] == [True, False, True, False]
     assert rep.summary()["flaky_cases"] == ["simple-01"]
+
+
+def test_provider_errors_are_reported_separately_from_accuracy():
+    def res(i, correct, err=None):
+        return runner.CaseResult(
+            id=f"c{i}", category="simple", expect="match", passed=bool(correct), outcome="success" if not err else "error",
+            error_code=err, executed=not err, correct=correct, attempts=1, latency_ms=1,
+            input_tokens=0, output_tokens=0, cost_usd=0.0, sql="",
+        )  # fmt: skip
+
+    rep = runner.EvalReport("t", "m", "now", [res(1, True), res(2, False), res(3, None, "LLM_FAILED")])
+    s = rep.summary()
+    assert s["accuracy"] == round(1 / 3, 4)  # 기존 정의 유지(장애 포함)
+    assert s["accuracy_excl_provider_errors"] == 0.5
+    assert s["provider_errors"] == 1
+
+
+def test_provider_error_is_retried_after_backoff(eval_ctx):
+    from app.llm.base import LLMError
+
+    case = next(c for c in CASES if c["id"] == "simple-01")
+
+    class FailOnce:  # 첫 호출만 공급자 장애, 이후 정답
+        def __init__(self):
+            self.n, self.oracle = 0, OracleProvider(oracle_answers([case]))
+
+        def complete_json(self, messages):
+            self.n += 1
+            if self.n == 1:
+                raise LLMError("LLM_FAILED", "x")
+            return self.oracle.complete_json(messages)
+
+    waits: list[float] = []
+    db, reader, user, ws_id = eval_ctx
+    rep = runner.run_eval(
+        db, reader, FailOnce(), user, ws_id, [case], "t", "m", "now",
+        provider_retries=2, backoff_s=5, sleep=waits.append,
+    )  # fmt: skip
+    assert waits == [5] and rep.results[0].passed
