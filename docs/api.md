@@ -6,7 +6,8 @@
 |---|---|---|---|---|
 | POST | /api/v1/auth/register | 가입 + 로그인 쿠키 발급 | 201 | 409 EMAIL_ALREADY_REGISTERED, 422 |
 | POST | /api/v1/auth/login | 로그인 | 200 | 401 INVALID_CREDENTIALS |
-| POST | /api/v1/auth/logout | 쿠키 삭제 | 204 | |
+| POST | /api/v1/auth/logout | 현재 세션을 서버에서 폐기하고 쿠키 삭제 | 204 | |
+| POST | /api/v1/auth/logout-all | 이 사용자의 모든 세션 폐기 | 204 | 401 |
 | GET | /api/v1/auth/me | 현재 사용자 | 200 | 401 NOT_AUTHENTICATED |
 | POST | /api/v1/workspaces | 생성(생성자=owner) | 201 | 401, 422 |
 | GET | /api/v1/workspaces | 내 Workspace 목록 | 200 | 401 |
@@ -19,6 +20,8 @@
 | GET | /api/v1/workspaces/{id}/tables/{table_id}/preview?limit=20 | 미리보기 (limit 1~100) | 200 | 404 TABLE_NOT_FOUND, 422 |
 
 모든 변경 요청: 허용되지 않은 `Origin` 헤더 → 403 CSRF_ORIGIN_DENIED
+
+레이트리밋(Redis): 초과 시 429 `RATE_LIMITED` + `Retry-After` 헤더. 가입·로그인은 IP 당, `POST .../query`·`.../upload` 는 사용자 당 (한도는 ADR 0010).
 
 ## 업로드 제한
 파일 10MB(`MAX_UPLOAD_BYTES`), 행 50,000, 컬럼 60, 전체 셀 1,000,000, 시트 10, Workspace당 테이블 50.

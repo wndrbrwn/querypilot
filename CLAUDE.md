@@ -1,6 +1,6 @@
 # QueryPilot — Claude Code 인수인계 문서 (CLAUDE.md)
 
-> 작성일: 2026-12-17 (Asia/Seoul)
+> 작성일: 2026-12-17 (Asia/Seoul) · 최종 갱신: 배치 M 완료 시점(2026-12-17)
 > 이 문서는 채팅 기반 세션에서 저장소 기반 Claude Code 세션으로 작업을 넘기기 위한 것이다.
 > 너(Claude Code)는 이전 대화와 Claude Project 지침을 볼 수 없다. **이 문서와 저장소 코드가 전부다.**
 > 이 문서와 저장소 코드가 어긋나면 저장소 코드가 사실이다. 어긋남을 발견하면 사용자에게 알리고 이 문서를 고친다.
@@ -27,8 +27,8 @@
 4. 실패하는 테스트가 있으면 **추측으로 고치지 말고** traceback을 읽고 실제 원인을 확인한 뒤 고친다 (아래 1장의 지침 8-5 참고).
 5. 결과를 사용자에게 한 번 보고한다 (보고 형식은 1장 지침 8장 하단). 그다음 3장의 "다음 할 일"로 간다.
 
-> 이전 세션은 서버 실행·pytest를 직접 할 수 없는 환경이어서, **배치 C·D·E는 문법 검사와 일부 순수 로직 검사만 거쳤고 DB/브라우저 환경에서는 한 번도 실행되지 않았다.**
-> 너는 직접 실행할 수 있으므로, 이 점이 이전 세션과 가장 큰 차이다. 실행해서 확인한 것만 "통과"라고 보고한다.
+> (갱신) 배치 A~M 은 모두 실제 실행으로 검증됐다(3장 표). 아래 3번 명령에 `qp exec backend pytest`(368), `npm test`(25), 그리고 E2E(`cd frontend && npm run e2e:up && npm run e2e && npm run e2e:down`, Edge 필요, 개발 DB 에 `e2e-*` 계정이 남음)가 있다.
+> 실행해서 확인한 것만 "통과"라고 보고한다.
 
 ---
 
@@ -473,7 +473,7 @@ querypilot/
 | 결정 | 이유 |
 |---|---|
 | 기술은 필요해지는 단계에 맞춰 도입 | 지침 3장. 초기 복잡도와 설정 비용을 줄이기 위해 |
-| **Redis는 Phase 5~6으로 연기** | 초기에는 필요한 기능이 없음. 로그인 시도 제한은 DB로 단순 구현 |
+| ~~Redis는 Phase 5~6으로 연기~~ → **배치 M 에서 도입**(레이트리밋 전용, fail-open) | 필요해지는 단계(비용 보호 한도)에 맞춰 도입. 로그인 계정 잠금은 DB 로 유지 |
 | **Langfuse는 Phase 6**, Phase 3부터는 자체 `llm_calls` 테이블에 호출·토큰·비용 기록 | 평가 단계 전에는 외부 추적 도구가 과함. 대신 기록 구조는 처음부터 둠 |
 | **Playwright는 Phase 5 이후**, 핵심 시나리오 2~3개만 | UI가 안정된 뒤에 E2E의 가치가 큼 |
 | **앱 DB(`querypilot_app`)와 분석 DB(`querypilot_analytics`)를 논리 분리**, 롤·연결 분리 | AI가 생성한 SQL이 닿는 범위에서 사용자/인증 데이터를 원천 차단하기 위해 (`docs/adr/0001-...`) |
@@ -525,7 +525,7 @@ querypilot/
 4. **`requirements.lock.txt` / `package-lock.json`과 Dockerfile의 lock 기반 전환** 시점 (지침 3장: 버전은 잠금 파일에 기록).
 5. ~~GitHub 커밋 이메일 공개 문제~~: 해결됨(2026-12-17). 이 저장소의 `user.email` 이 noreply 주소로 설정돼 있고 푸시가 통과한다. 새 컴퓨터에서는 클론 후 `git config user.email <숫자>+wndrbrwn@users.noreply.github.com` 을 다시 설정한다. 또 Windows 에서 `SSL certificate problem` 이 나면 `git config --global http.sslBackend schannel`.
 6. ~~분석 DB 계정~~: 배치 F 에서 `query_reader` 롤로 해결(AI SQL 전용 엔진). 적재·삭제·미리보기는 여전히 소유자 엔진. 남은 한계(Workspace 격리가 검증기 의존, 민감 컬럼 미차단)는 ADR 0005.
-7. **서버 측 세션 무효화** (Phase 5), **본격 레이트리밋(Redis)** (Phase 5~6), **운영 설정(`/docs` 비활성화 등)** (Phase 7).
+7. ~~서버 측 세션 무효화, Redis 레이트리밋~~: 배치 M 에서 구현(ADR 0010). 남은 것: **운영 설정(`/docs` 비활성화, 신뢰 프록시 IP 처리 등)** (Phase 7), 일일 토큰 상한(Phase 6).
 8. **LLM 실제 호출 테스트의 비용 처리**: 테스트는 기본적으로 Fake/mock Provider를 쓰고, 실제 OpenAI 호출은 별도 수동 스모크로만 한다는 방침을 제안한다. 사용자 확인 필요.
 9. **민감 컬럼 값을 LLM에 보낼지** 정책 (기본 제안: 샘플 값은 비민감 컬럼만, 민감 컬럼은 이름·타입만).
 10. **외부 PostgreSQL 연결**의 SSRF 방어 설계 (MVP 이후).
@@ -534,7 +534,7 @@ querypilot/
 
 ## 3. 진행 상황
 
-현재 위치: **Phase 2 구현 코드 전달 완료, 검증 대기. 다음은 Phase 2 마무리 → Phase 3.**
+현재 위치: **Phase 5 완료(배치 M까지 구현·검증, 푸시 전). 다음은 Phase 6(평가·고도화) 설계 제안.** 배치 A~M 모두 실제 실행으로 검증됨(아래 표).
 
 ### 3-1. 배치별 상태
 
@@ -553,6 +553,7 @@ querypilot/
 | **I** | Phase 4 전반: LangGraph 워크플로(intent/generate/validate/execute/analyze), 재시도 최대 2회 수정, 인사이트, `agent_runs`/`agent_steps`(0006), ADR 0007, `langgraph` 승인됨 | **구현·검증됨** (pytest 313, vitest 16, build 통과, 2026-12-17). 복합 질문 분해는 배치 J. 실제 키 스모크 통과(OpenRouter `openai/gpt-4o-mini`, 2026-12-17) |
 | **K** | Phase 5 전반: 분석 기록·즐겨찾기(0007), 결과 재실행·CSV/XLSX 내보내기, 규칙 기반 차트 추천 + Recharts, 기록 화면, ADR 0008, `recharts` 승인됨 | **구현·검증됨** (pytest 334, vitest 19, build 통과, 실제 키로 차트 화면 확인, 2026-12-17). 다음: 배치 L(보고서·대시보드), 배치 M(세션 무효화·Redis·Playwright) |
 | **L** | Phase 5 후반: 대시보드(카드=분석 재실행), 보고서(md/html, 마스킹·이스케이프), 마이그레이션 0008, ADR 0009 | **구현·검증됨** (pytest 348, vitest 25, build 통과, 2026-12-17). 다음: 배치 M(세션 무효화·Redis 레이트리밋·Playwright E2E) |
+| **M** | Phase 5 마무리: 서버 측 세션 무효화(`auth_sessions` 0009, logout/logout-all), Redis 레이트리밋(로그인·가입 IP당, 질문·업로드 사용자당), Playwright E2E 3개, ADR 0010. `redis`(서비스+패키지)·`@playwright/test` 승인됨 | **구현·검증됨** (pytest 368, vitest 25, E2E 3 passed, build 통과, 2026-12-17). Redis 는 compose 서비스(`REDIS_PASSWORD` 필수) |
 
 > 2026-12-17 기준 B~E와 Phase 2 마무리는 모두 커밋·푸시됐다. 위 표의 "검증됨"은 실제 실행 결과다.
 > 설계안 요지: 롤은 앱 기동 시 멱등 코드로 생성(`ALTER DEFAULT PRIVILEGES`), AI SQL은 reader 엔진으로만 실행, 검증기는 파싱→단일 문장→SELECT만→테이블·컬럼 허용 목록→위험 함수→LIMIT 재작성, 기본값은 행 1,000·실행 10초·연결 10. 이번 배치는 내부 서비스 함수까지만 만들고 HTTP API는 배치 G에서 붙인다.
@@ -562,10 +563,15 @@ querypilot/
 
 ### 3-2. 구현된 API (`docs/api.md`가 정본)
 
-- 인증: `POST /api/v1/auth/{register,login,logout}`, `GET /api/v1/auth/me`
+- 인증: `POST /api/v1/auth/{register,login,logout,logout-all}`, `GET /api/v1/auth/me` (서버 측 세션, ADR 0010)
 - Workspace: `POST/GET /api/v1/workspaces`, `GET/PATCH /api/v1/workspaces/{id}`
 - 데이터: `POST .../data-sources/sample`, `POST .../data-sources/upload?filename=`, `GET .../data-sources`, `DELETE .../data-sources/{source_id}`, `GET .../tables/{table_id}/preview?limit=`
 - 프론트 화면: 로그인, 가입, Workspace 목록(생성·이름 변경), Workspace 상세(샘플 불러오기, 파일 업로드, 데이터 소스 삭제, 테이블 목록, 컬럼 통계, 미리보기)
+- Text-to-SQL: `POST .../query` (LangGraph: intent→generate→validate→execute→visualize→analyze, ADR 0006/0007)
+- 분석 기록: `GET/PATCH .../analyses[/{id}]`, `GET .../analyses/{id}/result`, `GET .../analyses/{id}/export?format=csv|xlsx` (ADR 0008)
+- 대시보드/보고서: `.../dashboards[...]`, `.../reports[...]`, `GET .../reports/{id}/export?format=md|html` (ADR 0009)
+- 레이트리밋: 가입·로그인 IP당, 질문·업로드 사용자당, 초과 시 429 (Redis, fail-open)
+- 프론트 화면(추가): 질문(차트/표 탭·인사이트·내보내기), 분석 기록(즐겨찾기·대시보드 추가·보고서 만들기), 대시보드 목록/상세, 보고서 목록. 디자인은 Linear 스타일 다크 토큰(`index.css` `@theme`)
 
 ### 3-3. 앞으로의 순서 (각 배치의 범위와 완료 기준)
 
@@ -671,6 +677,7 @@ querypilot/
 3. **`.env`가 커밋되지 않았는지** 확인한다 (`git status`, `git ls-files | Select-String '^\.env$'`가 비어야 함). OpenAI 키는 `.env`에만 둔다.
 4. `.env`에 `JWT_SECRET_KEY`(32자 이상)가 있어야 서버가 뜬다. 없으면: `Add-Content .env ("`nJWT_SECRET_KEY=" + -join ((1..32)|%{'{0:x2}' -f (Get-Random -Max 256)}))`
    - 배치 F 부터 **`QUERY_READER_PASSWORD`(16자 이상, `change-me*` 불가)도 필수**다. 없으면 서버·compose 가 뜨지 않는다. 생성: `Add-Content .env ("`nQUERY_READER_PASSWORD=" + -join ((1..24)|%{'{0:x2}' -f (Get-Random -Max 256)}))`. 다른 컴퓨터에서도 `.env` 에 추가해야 한다.
+   - 배치 M 부터 **`REDIS_PASSWORD` 도 필수**(compose 가 redis 컨테이너를 띄운다). 생성: `Add-Content .env ("`nREDIS_PASSWORD=" + -join ((1..24)|%{'{0:x2}' -f (Get-Random -Max 256)}))`. LLM 은 `.env` 의 `LLM_API_KEY`/`LLM_BASE_URL`/`LLM_MODEL`(현재 OpenRouter `openai/gpt-4o-mini`)로 설정하고 키는 커밋·채팅 금지(키가 없으면 질문 API 만 503). 테스트는 redis DB 15 를 비운다(개발 데이터는 DB 0).
 5. **Docker Desktop이 켜져 있어야** 테스트(실제 PostgreSQL)가 돈다. Claude Code가 `docker compose`를 실행할 권한을 허용해야 한다.
 6. 배치 D·E에서 **pandas / openpyxl / defusedxml이 추가**됐다. backend 이미지를 `--build`로 다시 만들어야 한다.
 7. **GitHub 커밋 이메일**: 공개 이메일 노출을 막으려면 GitHub noreply 주소로 `git config user.email`을 설정한다(이 저장소는 설정·검증 완료, 새 컴퓨터에서는 다시 설정).

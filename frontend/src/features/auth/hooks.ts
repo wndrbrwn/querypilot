@@ -37,10 +37,10 @@ export function useRegister() {
   });
 }
 
-export function useLogout() {
+export function useLogout(allDevices = false) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: api.logout,
+    mutationFn: allDevices ? api.logoutAll : api.logout,
     onSuccess: () => {
       qc.clear(); // 이전 사용자의 캐시가 남지 않도록 전부 비웁니다.
       qc.setQueryData(ME_KEY, null);

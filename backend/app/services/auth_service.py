@@ -1,5 +1,7 @@
+import uuid
 from datetime import datetime, timedelta, timezone
 
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -12,6 +14,7 @@ from app.core.security import (
     needs_rehash,
     verify_password,
 )
+from app.models.auth_session import AuthSession
 from app.models.user import User
 from app.repositories import user_repository
 
@@ -58,9 +61,52 @@ def login(db: Session, email: str, password: str, settings: Settings) -> User:
     return user
 
 
-def issue_token(user: User, settings: Settings) -> str:
+def start_session(db: Session, user: User, settings: Settings) -> str:
+    """세션 행을 만들고 그 id 를 jti 로 가진 토큰을 발급한다. 만료된 이전 세션은 함께 정리한다."""
+    now = datetime.now(timezone.utc)
+    db.execute(delete(AuthSession).where(AuthSession.user_id == user.id, AuthSession.expires_at < now))
+    session = AuthSession(
+        user_id=user.id, expires_at=now + timedelta(minutes=settings.access_token_expire_minutes)
+    )
+    db.add(session)
+    db.commit()
     return create_access_token(
         user.id,
         settings.jwt_secret_key.get_secret_value(),
         settings.access_token_expire_minutes,
+        now=now,
+        jti=session.id,
+    )
+
+
+def revoke_session(db: Session, session_id: uuid.UUID) -> None:
+    db.execute(
+        update(AuthSession)
+        .where(AuthSession.id == session_id, AuthSession.revoked_at.is_(None))
+        .values(revoked_at=func.now())
+    )
+    db.commit()
+
+
+def revoke_all_sessions(db: Session, user_id: uuid.UUID) -> None:
+    db.execute(
+        update(AuthSession)
+        .where(AuthSession.user_id == user_id, AuthSession.revoked_at.is_(None))
+        .values(revoked_at=func.now())
+    )
+    db.commit()
+
+
+def find_valid_session(db: Session, session_id: uuid.UUID, user_id: uuid.UUID) -> bool:
+    now = datetime.now(timezone.utc)
+    return (
+        db.scalar(
+            select(AuthSession.id).where(
+                AuthSession.id == session_id,
+                AuthSession.user_id == user_id,
+                AuthSession.revoked_at.is_(None),
+                AuthSession.expires_at > now,
+            )
+        )
+        is not None
     )

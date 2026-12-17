@@ -12,11 +12,18 @@ const navLink = ({ isActive }: { isActive: boolean }) =>
 export function AppLayout() {
   const { data: user } = useMe();
   const logout = useLogout();
+  const logoutAll = useLogout(true);
   const navigate = useNavigate();
   const { workspaceId } = useParams();
 
   const onLogout = () =>
     logout.mutate(undefined, { onSuccess: () => navigate("/login", { replace: true }) });
+
+  const onLogoutAll = () => {
+    if (window.confirm("모든 기기에서 로그아웃할까요?")) {
+      logoutAll.mutate(undefined, { onSuccess: () => navigate("/login", { replace: true }) });
+    }
+  };
 
   return (
     <div className="flex min-h-screen">
@@ -61,6 +68,14 @@ export function AppLayout() {
             className="text-xs text-fg-muted hover:text-fg disabled:opacity-50"
           >
             로그아웃
+          </button>
+          <button
+            type="button"
+            onClick={onLogoutAll}
+            disabled={logoutAll.isPending}
+            className="block text-xs text-fg-subtle hover:text-fg disabled:opacity-50"
+          >
+            모든 기기에서 로그아웃
           </button>
         </div>
       </aside>

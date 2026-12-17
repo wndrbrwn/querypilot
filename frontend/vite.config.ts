@@ -11,6 +11,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    include: ["src/**/*.test.{ts,tsx}"], // e2e/*.spec.ts 는 Playwright 가 실행
     setupFiles: ["./src/test/setup.ts"],
     css: false,
   },

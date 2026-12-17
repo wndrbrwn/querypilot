@@ -46,7 +46,7 @@ App DB                            Analytics DB
 
 | Phase | 테이블 |
 |---|---|
-| 1 | `users`, `workspaces`, `workspace_members(role: owner/editor/viewer)` |
+| 1 | `users`, `workspaces`, `workspace_members(role: owner/editor/viewer)`, `auth_sessions`(Phase 5, 0009) |
 | 2 | `data_sources`, `source_tables`, `source_columns(null_ratio, distinct_count, is_sensitive ...)`, `uploads` |
 | 3 | `query_runs`(실행·감사 기록, 구현됨), `conversations`, `queries`, `llm_calls` |
 | 4 | `agent_runs`, `agent_steps` (구현됨, 0006) |

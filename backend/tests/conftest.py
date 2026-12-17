@@ -14,6 +14,7 @@ os.environ["POSTGRES_ANALYTICS_DB"] = "querypilot_analytics_test"
 os.environ["JWT_SECRET_KEY"] = "test-secret-key-" + "x" * 32
 # 같은 클러스터의 개발 서버 query_reader 와 비밀번호가 충돌하지 않도록 롤 이름을 분리합니다.
 os.environ["LLM_API_KEY"] = ""  # 실제 키가 테스트로 새어 들어가지 않도록
+os.environ["REDIS_DB"] = "15"  # 개발 데이터(db 0)와 분리. 테스트마다 flush 하므로 15 가 아니면 중단
 os.environ["QUERY_READER_USER"] = "query_reader_test"
 os.environ["QUERY_READER_PASSWORD"] = "test-reader-password-" + "y" * 16
 
@@ -81,13 +82,29 @@ def _clean_databases(_prepare_database):
     with get_app_engine().begin() as conn:
         conn.execute(
             text(
-                "TRUNCATE users, workspaces, workspace_members, "
+                "TRUNCATE users, auth_sessions, workspaces, workspace_members, "
                 "data_sources, source_tables, source_columns, uploads, query_runs, llm_calls CASCADE"
             )
         )
     _drop_workspace_schemas()
     yield
     _drop_workspace_schemas()
+
+
+@pytest.fixture(autouse=True)
+def _clean_redis():
+    """레이트리밋 카운터가 테스트 사이에 새지 않도록 비운다 (테스트 전용 DB 15 에서만)."""
+    import redis
+
+    from app.core.rate_limit import get_redis
+
+    r = get_redis()
+    assert get_settings().redis_db == 15
+    try:
+        r.flushdb()
+    except redis.RedisError:
+        pass  # Redis 없이도 나머지 테스트는 돌고, 레이트리밋 테스트만 실패한다
+    yield
 
 
 @pytest.fixture

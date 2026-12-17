@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends
 
 from app.api.deps import AppSettings, CurrentUser, DbSession
 from app.core.errors import AppError
+from app.core.rate_limit import limit_by_user
 from app.db.session import get_reader_engine
 from app.llm import get_llm_provider
 from app.llm.base import LLMProvider
@@ -14,7 +15,9 @@ from app.services import analysis_service, text_to_sql_service
 router = APIRouter(prefix="/workspaces/{workspace_id}", tags=["query"])
 
 
-@router.post("/query", response_model=AskResponse)
+@router.post(
+    "/query", response_model=AskResponse, dependencies=[Depends(limit_by_user("query"))]
+)
 def ask(
     workspace_id: uuid.UUID,
     body: AskRequest,
