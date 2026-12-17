@@ -83,9 +83,9 @@ querypilot/
 │   ├── tests/
 │   └── requirements.txt
 ├── frontend/ {src/{app, components, features, pages, hooks, api, types, styles}, package.json, vite.config.ts}
-├── infra/docker-compose.yml
+├── infra/ {docker-compose.yml(개발), docker-compose.e2e.yml, docker-compose.prod.yml, Dockerfile(운영 이미지, ADR 0014)}
 ├── docs/ {architecture.md, security.md, api.md, adr/}
-├── .github/workflows/
+├── .github/workflows/ci.yml (backend·frontend·e2e·image)
 ├── .env.example · .gitignore · README.md
 ```
 
@@ -141,4 +141,4 @@ querypilot/
 - **세션·레이트리밋·E2E(M)**: `auth_sessions`(jti) 서버 측 폐기, Redis 고정 윈도 레이트리밋, Playwright 3개(LLM 은 결정적 스텁). (ADR 0010)
 - **평가(N)**: `app/eval/` 53문항 데이터셋·러너·CLI. 파이프라인 전체를 통과시켜 결과 집합 일치로 채점하고 위험 요청 차단률을 측정한다. 구현 중 검증기의 AND/OR 오거부 버그를 발견·수정했다. (ADR 0011)
 - **비용·인젝션 방어(O)**: 사용자별 UTC 일일 토큰 상한(`llm_calls` 합산), 질문 태그 탈출 무력화. (ADR 0012)
-- **미구현/후속**: Langfuse 연동, 실제 모델 평가 결과, 복합 질문 분해, SSE 진행 스트리밍, 외부 PostgreSQL 연결, Workspace별 DB 롤 격리, 배포(Phase 7).
+- **미구현/후속**: Langfuse 연동, 실제 모델 평가 결과, 복합 질문 분해, SSE 진행 스트리밍, 외부 PostgreSQL 연결, Workspace별 DB 롤 격리, AWS 배포(Phase 7). 운영 이미지·CI 는 ADR 0014.
