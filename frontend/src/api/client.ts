@@ -19,12 +19,46 @@ export interface AskResult {
   truncated: boolean;
   intent: string | null;
   insight: string | null;
+  chart_spec: ChartSpec | null;
   agent_run_id: string;
   run_id: string | null;
   duration_ms: number | null;
   attempts: number;
 }
 
+
+export interface ChartSpec {
+  type: "bar" | "line" | "pie" | "table";
+  x: string | null;
+  y: string[];
+}
+
+export interface AnalysisItem {
+  id: string;
+  question: string;
+  status: "success" | "clarification" | "failed";
+  intent: string | null;
+  sql: string | null;
+  row_count: number | null;
+  insight: string | null;
+  chart_spec: ChartSpec | null;
+  is_favorite: boolean;
+  error_code: string | null;
+  created_at: string;
+}
+
+export interface AnalysisList {
+  items: AnalysisItem[];
+  total: number;
+}
+
+export interface AnalysisResult {
+  columns: string[];
+  rows: unknown[][];
+  truncated: boolean;
+  duration_ms: number;
+  chart_spec: ChartSpec | null;
+}
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -98,6 +132,22 @@ export const api = {
     uploadBytes<DataSource>(`/workspaces/${workspaceId}/data-sources/upload`, file),
   ask: (workspaceId: string, question: string) =>
     request<AskResult>("POST", `/workspaces/${workspaceId}/query`, { question }),
+  listAnalyses: (workspaceId: string, favoriteOnly: boolean) =>
+    request<AnalysisList>(
+      "GET",
+      `/workspaces/${workspaceId}/analyses?limit=50${favoriteOnly ? "&favorite=true" : ""}`,
+    ),
+  setFavorite: (workspaceId: string, id: string, isFavorite: boolean) =>
+    request<AnalysisItem>("PATCH", `/workspaces/${workspaceId}/analyses/${id}`, {
+      is_favorite: isFavorite,
+    }),
+  analysisResult: (workspaceId: string, id: string) =>
+    request<AnalysisResult>("GET", `/workspaces/${workspaceId}/analyses/${id}/result`),
   deleteDataSource: (workspaceId: string, sourceId: string) =>
     request<void>("DELETE", `/workspaces/${workspaceId}/data-sources/${sourceId}`),
 };
+
+/** 내보내기는 쿠키 인증 GET 이므로 일반 링크로 내려받는다 (same-origin). */
+export function exportUrl(workspaceId: string, id: string, format: "csv" | "xlsx"): string {
+  return `/api/v1/workspaces/${workspaceId}/analyses/${id}/export?format=${format}`;
+}

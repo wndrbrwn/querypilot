@@ -39,6 +39,7 @@ class Answer:
     attempts: int
     intent: str | None
     insight: str | None
+    chart_spec: dict | None
     agent_run_id: uuid.UUID
 
 
@@ -82,6 +83,10 @@ def answer_question(
         run.attempts = (state or {}).get("attempt", 0)
         run.input_tokens, run.output_tokens = ctx.in_tokens, ctx.out_tokens
         run.duration_ms = int((time.perf_counter() - started) * 1000)
+        o = (state or {}).get("outcome")
+        if o is not None:
+            run.query_run_id, run.sql, run.row_count = o.run_id, o.executed_sql, len(o.rows)
+            run.insight, run.chart_spec = state.get("insight"), state.get("chart_spec")
         db.commit()
 
     initial = {
@@ -118,5 +123,6 @@ def answer_question(
         attempts=state.get("attempt", 0),
         intent=state.get("intent"),
         insight=state.get("insight"),
+        chart_spec=state.get("chart_spec"),
         agent_run_id=run.id,
     )

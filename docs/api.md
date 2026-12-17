@@ -29,3 +29,14 @@
 | POST | /api/v1/workspaces/{id}/query | 본문 `{"question"}`(1~500자). LangGraph 워크플로: 의도 분석 → SQL 생성 → 검증 → 읽기 전용 실행 → 인사이트. 모호하면 `clarification` 만 반환. 검증·실행 오류 시 오류를 LLM 에 알려 **최대 2회 수정**(`attempts`≤3). owner/editor | 200 | 403, 404, 409 NO_DATA_SOURCE, 422 (검증 거부 코드 / AGENT_STEP_LIMIT), 400 실행 오류, 502 LLM_FAILED / LLM_BAD_OUTPUT, 503 LLM_NOT_CONFIGURED, 504 LLM_TIMEOUT / 쿼리 타임아웃 |
 
 응답: `question, explanation, clarification, sql(실제 실행된 SQL), columns, rows, truncated, run_id, duration_ms, attempts, intent, insight(실패 시 null), agent_run_id`
+
+## 분석 기록 / 내보내기
+| Method | Path | 설명 | 성공 | 주요 오류 |
+|---|---|---|---|---|
+| GET | /api/v1/workspaces/{id}/analyses?favorite=&limit=20&offset=0 | 분석 기록 목록(최신순, limit 1~100). 멤버 | 200 | 401, 404, 422 |
+| GET | /api/v1/workspaces/{id}/analyses/{run_id} | 기록 상세(질문·SQL·인사이트·chart_spec) | 200 | 404 ANALYSIS_NOT_FOUND |
+| PATCH | /api/v1/workspaces/{id}/analyses/{run_id} | 즐겨찾기 `{"is_favorite": bool}` (owner/editor) | 200 | 403, 404, 422 |
+| GET | /api/v1/workspaces/{id}/analyses/{run_id}/result | 저장된 SQL 을 검증·읽기 전용으로 **재실행**한 결과 + chart_spec | 200 | 404, 409 NO_RESULT, 422(검증 거부) |
+| GET | /api/v1/workspaces/{id}/analyses/{run_id}/export?format=csv\|xlsx | 재실행 결과 파일 다운로드(수식 주입 완화, `X-Truncated` 헤더) | 200 | 404, 409 NO_RESULT, 422 |
+
+`POST .../query` 응답에 `chart_spec`(`{type: bar|line|pie|table, x, y[]}`)이 추가됨.

@@ -33,4 +33,7 @@ class LLMCall(Base):
     cost_usd: Mapped[Decimal] = mapped_column(Numeric(12, 6))
     prompt_sha256: Mapped[str] = mapped_column(String(64))
     prompt_chars: Mapped[int] = mapped_column(Integer)
+    agent_run_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("agent_runs.id", ondelete="SET NULL")
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

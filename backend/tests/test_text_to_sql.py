@@ -68,7 +68,7 @@ def test_ask_success_records_everything(client, ws, use_provider, db_session):
     assert "TABLE orders" in p.sql_calls[0][0].content and "<question>" in p.sql_calls[0][1].content
     assert steps(db_session) == [
         ("intent", "success"), ("generate", "success"), ("validate", "success"),
-        ("execute", "success"), ("analyze", "success"),
+        ("execute", "success"), ("visualize", "success"), ("analyze", "success"),
     ]  # fmt: skip
     run = db_session.scalar(select(AgentRun))
     assert run.status == "success" and run.intent == "simple" and run.attempts == 1
@@ -76,6 +76,9 @@ def test_ask_success_records_everything(client, ws, use_provider, db_session):
     purposes = sorted(c.purpose for c in db_session.scalars(select(LLMCall)))
     assert purposes == ["analyze", "intent", "text_to_sql"]
     assert db_session.scalar(select(QueryRun)).status == "success"
+    assert body["chart_spec"] == {"type": "table", "x": None, "y": []}  # 1행 1열 → 표
+    assert run.query_run_id is not None and run.sql == body["sql"] and run.row_count == 1
+    assert all(c.agent_run_id == run.id for c in db_session.scalars(select(LLMCall)))
 
 
 def test_intent_clarify_stops_before_sql(client, ws, use_provider, db_session):
