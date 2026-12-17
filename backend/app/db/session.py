@@ -20,8 +20,34 @@ def get_app_engine() -> Engine:
 
 @lru_cache
 def get_analytics_engine() -> Engine:
-    # TODO(Phase 3): 읽기 전용 롤(query_reader)로 교체합니다.
+    """분석 DB 소유자 연결. 적재·삭제·미리보기 등 서버가 직접 만든 SQL 전용입니다.
+    AI가 생성한 SQL 은 이 엔진으로 실행하지 않습니다 (get_reader_engine 사용)."""
     return create_engine(get_settings().analytics_database_url, pool_pre_ping=True)
+
+
+@lru_cache
+def get_reader_engine() -> Engine:
+    """AI 생성 SQL 실행 전용 읽기 전용 엔진 (query_reader 롤).
+
+    연결 옵션은 롤 설정과 별개로 한 번 더 걸어 두는 이중 안전장치입니다.
+    search_path 는 시스템 카탈로그만 두어, 스키마가 붙지 않은 이름은 해석되지 않게 합니다.
+    """
+    s = get_settings()
+    options = (
+        "-c default_transaction_read_only=on "
+        f"-c statement_timeout={s.query_timeout_ms} "
+        "-c idle_in_transaction_session_timeout=15000 "
+        "-c lock_timeout=2000 "
+        "-c search_path=pg_catalog"
+    )
+    return create_engine(
+        s.reader_database_url,
+        pool_pre_ping=True,
+        pool_size=s.query_pool_size,
+        max_overflow=0,
+        pool_timeout=5,
+        connect_args={"options": options},
+    )
 
 
 @lru_cache

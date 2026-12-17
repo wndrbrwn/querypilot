@@ -48,7 +48,7 @@ App DB                            Analytics DB
 |---|---|
 | 1 | `users`, `workspaces`, `workspace_members(role: owner/editor/viewer)` |
 | 2 | `data_sources`, `source_tables`, `source_columns(null_ratio, distinct_count, is_sensitive ...)`, `uploads` |
-| 3 | `conversations`, `queries`, `query_executions`, `llm_calls`, `audit_logs` |
+| 3 | `query_runs`(실행·감사 기록, 구현됨), `conversations`, `queries`, `llm_calls` |
 | 4 | `agent_runs`, `agent_steps` |
 | 5 | `charts`, `dashboards`, `dashboard_items`, `reports`, `favorites` |
 | 6 | `eval_datasets`, `eval_cases`, `eval_runs`, `eval_results` |
@@ -93,8 +93,13 @@ querypilot/
 - 샘플 이커머스 데이터(시드 42 고정)와 CSV/XLSX 업로드는 모두 분석 DB의 `ws_<uuid hex>` schema에 적재된다. 메타데이터(`data_sources → source_tables → source_columns`)는 앱 DB에 저장하며, 이것이 Phase 3의 스키마 컨텍스트와 허용 객체 목록의 근거가 된다. (ADR 0003)
 - 업로드는 파일 바이트를 요청 본문으로 받아 메모리에서 검증·파싱한 뒤 적재한다. 원본은 저장하지 않는다. (ADR 0004)
 - 분석 DB 식별자는 `app/db/identifiers.py`의 `quote_ident`만 통과시키고, 값은 바인딩 파라미터로만 전달한다.
-- **미구현(Phase 3 첫 배치)**: 분석 DB 접속은 아직 앱 DB와 같은 계정이다. 읽기 전용 롤 `query_reader`로 교체해야 AI 생성 SQL을 실행할 수 있다.
 - 검증: pytest 111개, Vitest 13개, 브라우저 수동 시나리오(가입 → Workspace → 샘플 → CSV/XLSX 업로드 → 삭제) 통과 (2026-12-17).
+
+### 구현 현황: Phase 3 배치 F (SQL 안전성·실행 엔진)
+- `app/db/reader_role.py`: 앱 기동 시 읽기 전용 롤 `query_reader` 를 멱등 생성(분석 DB 에만 CONNECT, SELECT 만). `get_reader_engine()` 은 AI SQL 전용이며 소유자 엔진과 분리된다.
+- `app/services/sql_validator.py`: SQLGlot 기반 검증기(SELECT 만, 테이블·컬럼·함수 허용 목록, LIMIT 강제, AST 재생성). `sql_executor.py`: 읽기 전용 트랜잭션·타임아웃·행 상한. `query_service.run_sql`: 멤버십 → 검증 → 실행 → `query_runs` 기록.
+- 앱 DB 에 `query_runs` 추가(마이그레이션 0004). 설계상의 `query_executions`/`audit_logs` 를 하나로 합쳤다. HTTP API 는 배치 G 에서 붙인다. 결정과 한계는 ADR 0005.
+- 검증: pytest 281개 통과 (2026-12-17).
 
 ## 6. 기술 스택과 도입 시점
 

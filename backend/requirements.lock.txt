@@ -41,6 +41,7 @@ python-dotenv==1.2.4
 PyYAML==6.0.5
 ruff==0.17.7
 SQLAlchemy==2.0.59
+sqlglot==30.40.0
 starlette==1.10.0
 typing-inspection==0.4.5
 typing_extensions==4.16.0
