@@ -561,6 +561,7 @@ querypilot/
 | **M** | Phase 5 마무리: 서버 측 세션 무효화(`auth_sessions` 0009, logout/logout-all), Redis 레이트리밋(로그인·가입 IP당, 질문·업로드 사용자당), Playwright E2E 3개, ADR 0010. `redis`(서비스+패키지)·`@playwright/test` 승인됨 | **구현·검증됨** (pytest 368, vitest 25, E2E 3 passed, build 통과, 2026-12-17). Redis 는 compose 서비스(`REDIS_PASSWORD` 필수) |
 | **N** | Phase 6 전반: 평가 하네스(`app/eval/`, 38문항 데이터셋, 오라클/실모델 Provider, 리포트·비교 CLI), 검증기 AND/OR 오거부 버그 수정, ADR 0011 | **구현·검증됨** (pytest 376, 오라클 38/38, 2026-12-17). 실모델 1회 평가 완료(gpt-4o-mini 정확도 85.3%, 차단률 100%, $0.008, `docs/eval/gpt-4o-mini-baseline.md`; 실패 원인 대부분이 컬럼 값 미제공 → 배치 P 에서 해소). 이후 데이터셋 53문항으로 확장·`--repeat` 추가 |
 | **O** | Phase 6: 사용자당 일일 토큰 상한(`llm_calls` 집계, 429 `DAILY_TOKEN_LIMIT`, 마이그레이션 0010), 질문 태그 탈출 방어, 인젝션 회귀 테스트, ADR 0012 | **구현·검증됨** (pytest 387, 2026-12-17; 이후 평가 53문항·린트 정리로 pytest 388, ruff 통과). |
+| **Z** | 프롬프트 파일 분리 `app/agents/prompts/*.txt` + `PROMPT_VERSION`(내용 해시) → `agent_runs.prompt_version`(마이그레이션 0012)·평가 리포트·비교 표, ADR 0018 | **구현·검증됨** (pytest 425, 오라클 53/53, 2026-12-18) |
 | **Y** | 아키텍처 리뷰 `docs/architecture-review.md`(위험 R1~R12, 확장성, 우선순위), 결과 바이트 상한 `QUERY_MAX_RESULT_BYTES`(R2), 기동 시 중단된 running 기록 정리(R11), README 문서 링크 | **구현·검증됨** (pytest 423, 2026-12-18). 다음: 리뷰 §6 우선순위(질문 API 비동기화, 프롬프트 파일 분리) |
 | **X** | 시연 시나리오 `docs/demo-script.md`(실제 API로 질문 동작 확인), 되묻기를 질문 언어로·변경 요청은 "읽기 전용만 지원" 안내(프롬프트), 재평가 `docs/eval/gpt-4o-mini-intent-lang.md`(정확도 85.3%, 차단률 100%) | **완료** (pytest 421, 2026-12-18). 개발 DB 에 `demo-check-*` 계정이 남음 |
 | **W** | Workspace 별 DB 롤 격리: `app/db/workspace_roles.py`(`qp_ws_<hex>` NOLOGIN, 자기 schema SELECT 만), reader 는 INHERIT FALSE 멤버, 실행기·값 샘플 조회가 `SET LOCAL ROLE`, 기존 권한 회수 마이그레이션(기동 시), ADR 0017, 면접 노트 갱신 | **구현·검증됨** (pytest 421, 평가 오라클 53/53, 2026-12-18). 사용자 요청: "다음"만 말하니 사용자 작업 없이 취업 포트폴리오 가치 있는 일 우선 |
@@ -647,7 +648,7 @@ querypilot/
 
 ### 4-4. 문서 규칙
 
-- **ADR**: `docs/adr/NNNN-kebab-title.md`, 번호 순차 증가(현재 0001~0017 → 다음은 **0018**). 구성은 `결정` / `한계`(필요 시 `결과`). 보안·아키텍처에 영향을 주는 결정은 구현과 **같은 커밋**에 ADR을 남긴다.
+- **ADR**: `docs/adr/NNNN-kebab-title.md`, 번호 순차 증가(현재 0001~0018 → 다음은 **0019**). 구성은 `결정` / `한계`(필요 시 `결과`). 보안·아키텍처에 영향을 주는 결정은 구현과 **같은 커밋**에 ADR을 남긴다.
 - **API 변경**은 같은 커밋에서 `docs/api.md`(메서드, 경로, 설명, 성공 코드, 주요 오류 코드)를 갱신한다.
 - 구조 변경은 `docs/architecture.md`, 보안 정책 변경은 `docs/security.md`에 반영한다.
 - 한계/미완료는 숨기지 않고 ADR의 `한계`나 보고의 "남은 문제"에 적는다.

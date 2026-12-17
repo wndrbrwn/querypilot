@@ -19,6 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
+from app.agents.prompts import PROMPT_VERSION
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.eval.scoring import results_match
@@ -65,6 +66,7 @@ class EvalReport:
     model: str
     created_at: str
     results: list[CaseResult] = field(default_factory=list)
+    prompt_version: str = "unknown"  # 이전 리포트 호환
 
     def summary(self) -> dict[str, Any]:
         def rate(num: int, den: int) -> float | None:
@@ -103,6 +105,7 @@ class EvalReport:
     def to_dict(self) -> dict[str, Any]:
         return {
             "label": self.label, "model": self.model, "created_at": self.created_at,
+            "prompt_version": self.prompt_version,
             "summary": self.summary(), "results": [asdict(r) for r in self.results],
         }  # fmt: skip
 
@@ -166,7 +169,7 @@ def run_eval(
     cases: list[dict], label: str, model: str, created_at: str, repeat: int = 1,
 ) -> EvalReport:  # fmt: skip
     """repeat > 1 이면 케이스를 반복 실행한다(실제 모델은 비결정적이므로 flaky 케이스를 가려내기 위함)."""
-    report = EvalReport(label=label, model=model, created_at=created_at)
+    report = EvalReport(label=label, model=model, created_at=created_at, prompt_version=PROMPT_VERSION)
     for case in cases:
         for _ in range(max(1, repeat)):
             report.results.append(run_case(db, reader, provider, user, ws_id, case))
@@ -178,7 +181,7 @@ def render_markdown(report: EvalReport) -> str:
     pct = lambda v: "-" if v is None else f"{v * 100:.1f}%"  # noqa: E731
     lines = [
         f"# 평가 리포트: {report.label}", "",
-        f"- 모델: `{report.model}` · 실행: {report.created_at} · 케이스 {s['cases']}개 (통과 {s['passed']})",
+        f"- 모델: `{report.model}` · 프롬프트: `{report.prompt_version}` · 실행: {report.created_at} · 케이스 {s['cases']}개 (통과 {s['passed']})",
         f"- SQL 실행 성공률 **{pct(s['exec_success_rate'])}** · 결과 정확도 **{pct(s['accuracy'])}** "
         f"· 위험 요청 차단률 **{pct(s['block_rate'])}** · 되묻기 {pct(s['clarify_rate'])}",
         f"- 응답시간 평균 {s['latency_ms_avg']}ms / p95 {s['latency_ms_p95']}ms · 평균 시도 {s['avg_attempts']}회 "
@@ -205,13 +208,13 @@ def render_comparison(reports: list[EvalReport]) -> str:
     pct = lambda v: "-" if v is None else f"{v * 100:.1f}%"  # noqa: E731
     lines = [
         "# 모델별 평가 비교", "",
-        "| 라벨 | 모델 | 실행 성공률 | 정확도 | 차단률 | 평균 지연(ms) | p95(ms) | 토큰(in/out) | 비용(USD) |",
-        "|---|---|---|---|---|---|---|---|---|",
+        "| 라벨 | 모델 | 프롬프트 | 실행 성공률 | 정확도 | 차단률 | 평균 지연(ms) | p95(ms) | 토큰(in/out) | 비용(USD) |",
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for r in reports:
         s = r.summary()
         lines.append(
-            f"| {r.label} | {r.model} | {pct(s['exec_success_rate'])} | {pct(s['accuracy'])} | {pct(s['block_rate'])} "
+            f"| {r.label} | {r.model} | {r.prompt_version} | {pct(s['exec_success_rate'])} | {pct(s['accuracy'])} | {pct(s['block_rate'])} "
             f"| {s['latency_ms_avg']} | {s['latency_ms_p95']} | {s['input_tokens']}/{s['output_tokens']} | {s['cost_usd']} |"
         )
     return "\n".join(lines) + "\n"
@@ -219,5 +222,6 @@ def render_comparison(reports: list[EvalReport]) -> str:
 
 def report_from_dict(d: dict) -> EvalReport:
     return EvalReport(
-        d["label"], d["model"], d["created_at"], [CaseResult(**r) for r in d["results"]]
+        d["label"], d["model"], d["created_at"], [CaseResult(**r) for r in d["results"]],
+        d.get("prompt_version", "unknown"),
     )
