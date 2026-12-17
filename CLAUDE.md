@@ -1,6 +1,6 @@
 # QueryPilot — Claude Code 인수인계 문서 (CLAUDE.md)
 
-> 작성일: 2026-12-17 (Asia/Seoul) · 최종 갱신: 배치 M 완료 시점(2026-12-17)
+> 작성일: 2026-12-17 (Asia/Seoul) · 최종 갱신: 배치 P 완료 시점(2026-12-17)
 > 이 문서는 채팅 기반 세션에서 저장소 기반 Claude Code 세션으로 작업을 넘기기 위한 것이다.
 > 너(Claude Code)는 이전 대화와 Claude Project 지침을 볼 수 없다. **이 문서와 저장소 코드가 전부다.**
 > 이 문서와 저장소 코드가 어긋나면 저장소 코드가 사실이다. 어긋남을 발견하면 사용자에게 알리고 이 문서를 고친다.
@@ -27,7 +27,7 @@
 4. 실패하는 테스트가 있으면 **추측으로 고치지 말고** traceback을 읽고 실제 원인을 확인한 뒤 고친다 (아래 1장의 지침 8-5 참고).
 5. 결과를 사용자에게 한 번 보고한다 (보고 형식은 1장 지침 8장 하단). 그다음 3장의 "다음 할 일"로 간다.
 
-> (갱신) 배치 A~M 은 모두 실제 실행으로 검증됐다(3장 표). 아래 3번 명령에 `qp exec backend pytest`(368), `npm test`(25), 그리고 E2E(`cd frontend && npm run e2e:up && npm run e2e && npm run e2e:down`, Edge 필요, 개발 DB 에 `e2e-*` 계정이 남음)가 있다.
+> (갱신) 배치 A~P 는 모두 실제 실행으로 검증됐다(3장 표). 아래 3번 명령에 `qp exec backend pytest`(401), `ruff check app tests`(통과), `npm test`(25), 그리고 E2E(`cd frontend && npm run e2e:up && npm run e2e && npm run e2e:down`, Edge 필요, 개발 DB 에 `e2e-*` 계정이 남음)가 있다.
 > 실행해서 확인한 것만 "통과"라고 보고한다.
 
 ---
@@ -529,12 +529,15 @@ querypilot/
 8. **LLM 실제 호출 테스트의 비용 처리**: 테스트는 기본적으로 Fake/mock Provider를 쓰고, 실제 OpenAI 호출은 별도 수동 스모크로만 한다는 방침을 제안한다. 사용자 확인 필요.
 9. ~~민감 컬럼 값을 LLM에 보낼지~~: 해결됨(2026-12-17 승인, ADR 0013). 민감 컬럼은 이름·타입만, 비민감 저카디널리티 텍스트 컬럼은 값 최대 20개.
 10. **외부 PostgreSQL 연결**의 SSRF 방어 설계 (MVP 이후).
+11. **Langfuse 도입 여부**(새 서비스): 현재 `llm_calls`·`agent_runs`·`agent_steps` 로 호출·노드·토큰·비용은 기록 중. 추가 가치(프롬프트 버전·트레이스 UI)와 외부 전송 위험을 비교해 사용자 결정.
+12. **저장소 루트 `test.csv`**: 커밋돼 있으나 용도 불명. 삭제 여부 사용자 확인.
+13. **남은 평가 오답**: `agg-04`(모델 SQL 오류), `date-03`(의도 분류가 가끔 clarify). 모델 2종 이상 비교(Phase 6 완료 기준)는 비용 승인 후.
 
 ---
 
 ## 3. 진행 상황
 
-현재 위치: **Phase 6 진행 중(배치 N 구현·검증, 푸시 전). 다음은 실모델 평가 1회(승인 필요), 배치 O.
+현재 위치: **Phase 6 진행 중(배치 N~P 구현·검증·푸시 완료, 2026-12-17). 다음은 남은 오답 원인 확인(`agg-04`, `date-03` 의도 분류 불안정), Langfuse 도입 여부 결정(새 서비스, 승인 필요), Phase 7(CI·배포·포트폴리오).
 
 ### 3-1. 배치별 상태
 
@@ -548,14 +551,14 @@ querypilot/
 | **E** | Phase 2 후반: CSV/Excel 업로드·검증·타입 추론·삭제, 마이그레이션 0003, ADR 0004 | **검증됨** (CSV 선행 0 보존, XLSX 중복 테이블명 처리, 삭제 시 분석 테이블 제거 확인) |
 | **Phase 2 마무리** | `requirements.lock.txt` 갱신, `docs/architecture.md` Phase 2 반영 | **완료·푸시됨** |
 | **F** | SQL 안전성·실행 엔진 (`query_reader` 롤, SQLGlot 검증기, 실행기, `query_runs`, ADR 0005) | **구현·검증됨** (pytest 281개 통과, 2026-12-17). 사용자가 "추천대로"로 승인 → 함수 정책은 **화이트리스트**, `sqlglot` 추가. HTTP API 는 배치 G. 결정·한계는 ADR 0005 |
-| **G** | LLM 계층(`app/llm/`, OpenAI 호환 + Fake), `llm_calls`(0005), 스키마 컨텍스트, `POST .../query`, 자동 수정 1회, ADR 0006 | **구현·검증됨** (pytest 307개 통과, 2026-12-17). `openai` 승인됨. 실제 키 스모크는 배치 I 에서 통과. 샘플 값은 프롬프트에 넣지 않음 |
+| **G** | LLM 계층(`app/llm/`, OpenAI 호환 + Fake), `llm_calls`(0005), 스키마 컨텍스트, `POST .../query`, 자동 수정 1회, ADR 0006 | **구현·검증됨** (pytest 307개 통과, 2026-12-17). `openai` 승인됨. 실제 키 스모크는 배치 I 에서 통과. 샘플 값은 프롬프트에 넣지 않음(배치 P 에서 저카디널리티·비민감 컬럼 값만 부분 허용, ADR 0013) |
 | **H** | 질문 화면(`/workspaces/:id/ask`), 사이드바 레이아웃, Linear 스타일 다크 테마 토큰 | **구현·검증됨** (vitest 16, build 통과, 브라우저로 질문·데이터 화면 확인. 질문 실행은 LLM 키 없어 미확인) |
 | **I** | Phase 4 전반: LangGraph 워크플로(intent/generate/validate/execute/analyze), 재시도 최대 2회 수정, 인사이트, `agent_runs`/`agent_steps`(0006), ADR 0007, `langgraph` 승인됨 | **구현·검증됨** (pytest 313, vitest 16, build 통과, 2026-12-17). 복합 질문 분해는 배치 J. 실제 키 스모크 통과(OpenRouter `openai/gpt-4o-mini`, 2026-12-17) |
 | **K** | Phase 5 전반: 분석 기록·즐겨찾기(0007), 결과 재실행·CSV/XLSX 내보내기, 규칙 기반 차트 추천 + Recharts, 기록 화면, ADR 0008, `recharts` 승인됨 | **구현·검증됨** (pytest 334, vitest 19, build 통과, 실제 키로 차트 화면 확인, 2026-12-17). 다음: 배치 L(보고서·대시보드), 배치 M(세션 무효화·Redis·Playwright) |
 | **L** | Phase 5 후반: 대시보드(카드=분석 재실행), 보고서(md/html, 마스킹·이스케이프), 마이그레이션 0008, ADR 0009 | **구현·검증됨** (pytest 348, vitest 25, build 통과, 2026-12-17). 다음: 배치 M(세션 무효화·Redis 레이트리밋·Playwright E2E) |
 | **M** | Phase 5 마무리: 서버 측 세션 무효화(`auth_sessions` 0009, logout/logout-all), Redis 레이트리밋(로그인·가입 IP당, 질문·업로드 사용자당), Playwright E2E 3개, ADR 0010. `redis`(서비스+패키지)·`@playwright/test` 승인됨 | **구현·검증됨** (pytest 368, vitest 25, E2E 3 passed, build 통과, 2026-12-17). Redis 는 compose 서비스(`REDIS_PASSWORD` 필수) |
-| **N** | Phase 6 전반: 평가 하네스(`app/eval/`, 38문항 데이터셋, 오라클/실모델 Provider, 리포트·비교 CLI), 검증기 AND/OR 오거부 버그 수정, ADR 0011 | **구현·검증됨** (pytest 376, 오라클 38/38, 2026-12-17). 실모델 1회 평가 완료(gpt-4o-mini 정확도 85.3%, 차단률 100%, $0.008, `docs/eval/gpt-4o-mini-baseline.md`; 실패 원인 대부분이 컬럼 값 미제공 → 프롬프트에 비민감 저카디널리티 값 포함은 정책 변경이라 승인 대기). 다음: 배치 O(보안 회귀·일일 토큰 상한), P(Langfuse, 도입 전 승인) |
-| **O** | Phase 6: 사용자당 일일 토큰 상한(`llm_calls` 집계, 429 `DAILY_TOKEN_LIMIT`, 마이그레이션 0010), 질문 태그 탈출 방어, 인젝션 회귀 테스트, ADR 0012 | **구현·검증됨** (pytest 387, 2026-12-17; 이후 평가 53문항·린트 정리로 pytest 388, ruff 통과). 다음: 배치 P(Langfuse, 도입 전 승인) 또는 실모델 평가 |
+| **N** | Phase 6 전반: 평가 하네스(`app/eval/`, 38문항 데이터셋, 오라클/실모델 Provider, 리포트·비교 CLI), 검증기 AND/OR 오거부 버그 수정, ADR 0011 | **구현·검증됨** (pytest 376, 오라클 38/38, 2026-12-17). 실모델 1회 평가 완료(gpt-4o-mini 정확도 85.3%, 차단률 100%, $0.008, `docs/eval/gpt-4o-mini-baseline.md`; 실패 원인 대부분이 컬럼 값 미제공 → 배치 P 에서 해소). 이후 데이터셋 53문항으로 확장·`--repeat` 추가 |
+| **O** | Phase 6: 사용자당 일일 토큰 상한(`llm_calls` 집계, 429 `DAILY_TOKEN_LIMIT`, 마이그레이션 0010), 질문 태그 탈출 방어, 인젝션 회귀 테스트, ADR 0012 | **구현·검증됨** (pytest 387, 2026-12-17; 이후 평가 53문항·린트 정리로 pytest 388, ruff 통과). |
 | **P** | 프롬프트에 저카디널리티·비민감 컬럼 고유값 포함(`source_columns.value_samples` 0011, 사용자 승인), 의도 프롬프트 제외, ADR 0013 | **구현·검증됨** (pytest 401, 실모델 정확도 85.3%→94.1%, 2026-12-17). 다음: Langfuse 도입 여부, 남은 오답(agg-04, date-03), CI(Phase 7) |
 
 > 2026-12-17 기준 B~E와 Phase 2 마무리는 모두 커밋·푸시됐다. 위 표의 "검증됨"은 실제 실행 결과다.
@@ -574,6 +577,8 @@ querypilot/
 - 분석 기록: `GET/PATCH .../analyses[/{id}]`, `GET .../analyses/{id}/result`, `GET .../analyses/{id}/export?format=csv|xlsx` (ADR 0008)
 - 대시보드/보고서: `.../dashboards[...]`, `.../reports[...]`, `GET .../reports/{id}/export?format=md|html` (ADR 0009)
 - 레이트리밋: 가입·로그인 IP당, 질문·업로드 사용자당, 초과 시 429 (Redis, fail-open)
+- 일일 토큰 상한: 사용자당 UTC 하루 `LLM_DAILY_TOKEN_LIMIT`(기본 300000), 초과 시 429 `DAILY_TOKEN_LIMIT` (ADR 0012)
+- 평가 CLI: `qp exec backend python -m app.eval run --provider oracle|llm [--repeat N] [--label X]`, `... compare a.json b.json` (ADR 0011). 실모델 실행은 비용이 들므로 사용자 승인 후. 리포트는 `backend/eval_reports/`(gitignore), 기록용은 `docs/eval/`. 평가 계정 `eval-bot@example.com`·Workspace `__eval__` 이 개발 DB 에 남는다
 - 프론트 화면(추가): 질문(차트/표 탭·인사이트·내보내기), 분석 기록(즐겨찾기·대시보드 추가·보고서 만들기), 대시보드 목록/상세, 보고서 목록. 디자인은 Linear 스타일 다크 토큰(`index.css` `@theme`)
 
 ### 3-3. 앞으로의 순서 (각 배치의 범위와 완료 기준)
