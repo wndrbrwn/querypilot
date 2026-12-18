@@ -34,7 +34,7 @@ App DB                            Analytics DB
 1. **App DB와 Analytics DB를 분리한다.** AI는 Analytics DB만 조회하며 App DB에는 접근할 수 없다. MVP는 PostgreSQL 인스턴스 하나에 논리 DB 두 개로 시작하고, 롤과 연결 문자열은 처음부터 분리한다.
 2. **업로드 데이터는 Workspace별 schema(`ws_<id>`)의 테이블로 적재한다.** 샘플 데이터와 업로드 데이터를 같은 방식(SQL)으로 조회하므로 Text-to-SQL 엔진이 하나로 유지된다.
 3. **LLM 호출은 `llm/` 어댑터만 거친다.** 모델명, base_url, API 키는 환경설정으로 교체한다.
-4. **Redis는 Phase 5(배치 M)에 레이트리밋 전용으로 도입했다(fail-open). Langfuse는 Phase 6 후반 후보이며 도입 전 승인이 필요하다.** Phase 3부터 자체 `llm_calls` 테이블(토큰·지연·비용)과 `agent_runs/agent_steps` 로 호출·노드를 먼저 기록한다.
+4. **Redis는 Phase 5(배치 M)에 레이트리밋 전용으로 도입했다(fail-open). Langfuse는 도입하지 않기로 했다(ADR 0020).** Phase 3부터 자체 `llm_calls` 테이블(토큰·지연·비용)과 `agent_runs/agent_steps` 로 호출·노드를 먼저 기록한다.
 
 ### 백엔드 계층 규칙
 - `api/`: HTTP 입출력만. 비즈니스 로직 금지
@@ -156,4 +156,4 @@ querypilot/
 - **리뷰·운영 보강(X~Z)**: 시연 시나리오, 아키텍처 리뷰(`docs/architecture-review.md`), 결과 바이트 상한, 중단된 실행 기록 정리, 프롬프트 파일 분리·내용 해시 버전 기록. (ADR 0018)
 - **Query Planning(AD)**: 복합 질문만 분석 단계를 먼저 세워 SQL 생성에 힌트로 붙이고 응답·기록에 남긴다. (ADR 0019)
 - **부하 테스트(AA)**: LLM 지연 스텁으로 동시 60건에서 앱 DB 풀 고갈 발견 → LLM 호출 전·인증 직후 읽기 트랜잭션 반환으로 해결, 동시 100건 무오류. (`docs/performance.md`)
-- **미구현/후속**: Langfuse 연동, 모델 2종 이상 비교, 복합 질문 분해, SSE 진행 스트리밍, 외부 PostgreSQL 연결, AWS 실제 배포(코드는 완료, ADR 0016).
+- **미구현/후속**: 모델 2종 이상 비교(크레딧 충전 후), 다중 쿼리로의 질문 분해(단일 쿼리 계획까지는 ADR 0019), Langfuse(도입 안 함, ADR 0020), SSE 진행 스트리밍, 외부 PostgreSQL 연결, AWS 실제 배포(코드는 완료, ADR 0016).

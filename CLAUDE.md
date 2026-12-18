@@ -530,7 +530,7 @@ querypilot/
 8. **LLM 실제 호출 테스트의 비용 처리**: 테스트는 기본적으로 Fake/mock Provider를 쓰고, 실제 OpenAI 호출은 별도 수동 스모크로만 한다는 방침을 제안한다. 사용자 확인 필요.
 9. ~~민감 컬럼 값을 LLM에 보낼지~~: 해결됨(2026-12-17 승인, ADR 0013). 민감 컬럼은 이름·타입만, 비민감 저카디널리티 텍스트 컬럼은 값 최대 20개.
 10. **외부 PostgreSQL 연결**의 SSRF 방어 설계 (MVP 이후).
-11. **Langfuse 도입 여부**(새 서비스): 현재 `llm_calls`·`agent_runs`·`agent_steps` 로 호출·노드·토큰·비용은 기록 중. 추가 가치(프롬프트 버전·트레이스 UI)와 외부 전송 위험을 비교해 사용자 결정.
+11. ~~Langfuse 도입 여부~~: **도입 안 함**(2026-12-18 사용자 결정, ADR 0020). 자체 `llm_calls`·`agent_runs`·`agent_steps` 로 추적.
 12. **저장소 루트 `test.csv`**: 커밋돼 있으나 용도 불명. 삭제 여부 사용자 확인.
 14. **AWS 배포 (배치 U, 2026-12-18 사용자 승인: Terraform, 배포 진행)**: 코드·`validate` 완료, 상세는 ADR 0016·`docs/deploy-aws.md`. 제안안에서 비용 절감으로 바꾼 점: NAT 없음(태스크 퍼블릭 IP), Redis 는 태스크 사이드카(ElastiCache 아님), CloudFront 기본 도메인 HTTPS + VPC 오리진 내부 ALB. 추정 월 ~$55~60. **`apply`(리소스 생성)는 사용자의 AWS 계정·자격증명 필요 + 비용 발생이라 별도 승인.** 이 PC 는 Avast 가 TLS 를 가로채 네이티브 terraform 이 플러그인 연결에 실패 → Docker 이미지 `hashicorp/terraform:1.11` 로 실행(문서에 `tf` 함수). aws CLI 미설치.
 13. **남은 평가 오답** (2026-12-17 재평가, `docs/eval/gpt-4o-mini-date.md`): 원인 확인 — `agg-04` 는 HAVING 그룹 수를 서브쿼리 없이 COUNT, `date-03`/`date-06` 은 모델이 2026년을 미래로 의심해 되물음. 조치: SQL 프롬프트에 그룹 수 집계 규칙, 의도·SQL 프롬프트에 오늘 날짜(UTC) 추가, 되묻기 문구를 `agent_steps.summary` 에 기록. 결과: agg-04·date-06 통과, 차단률 100% 유지, 그러나 정확도 88.2%(직전 94.1%, 단일 실행이라 잡음 큼). 새 실패: date-03(2026 하한 누락), join-08(완료 조건 임의 추가), simple-07(의도 단계가 무관한 되묻기), join-01(지역 id/이름). 의도 규칙 완화는 시도했다가 차단률이 88%로 떨어져 되돌림. **위험 요청 차단 통과의 상당수가 검증기가 아니라 의도 단계의 되묻기 덕분**이라는 점도 확인됨. 정확한 비교에는 `--repeat 3` 이상 필요(비용 승인). 모델 2종 이상 비교는 비용 승인 후.
@@ -561,6 +561,7 @@ querypilot/
 | **M** | Phase 5 마무리: 서버 측 세션 무효화(`auth_sessions` 0009, logout/logout-all), Redis 레이트리밋(로그인·가입 IP당, 질문·업로드 사용자당), Playwright E2E 3개, ADR 0010. `redis`(서비스+패키지)·`@playwright/test` 승인됨 | **구현·검증됨** (pytest 368, vitest 25, E2E 3 passed, build 통과, 2026-12-17). Redis 는 compose 서비스(`REDIS_PASSWORD` 필수) |
 | **N** | Phase 6 전반: 평가 하네스(`app/eval/`, 38문항 데이터셋, 오라클/실모델 Provider, 리포트·비교 CLI), 검증기 AND/OR 오거부 버그 수정, ADR 0011 | **구현·검증됨** (pytest 376, 오라클 38/38, 2026-12-17). 실모델 1회 평가 완료(gpt-4o-mini 정확도 85.3%, 차단률 100%, $0.008, `docs/eval/gpt-4o-mini-baseline.md`; 실패 원인 대부분이 컬럼 값 미제공 → 배치 P 에서 해소). 이후 데이터셋 53문항으로 확장·`--repeat` 추가 |
 | **O** | Phase 6: 사용자당 일일 토큰 상한(`llm_calls` 집계, 429 `DAILY_TOKEN_LIMIT`, 마이그레이션 0010), 질문 태그 탈출 방어, 인젝션 회귀 테스트, ADR 0012 | **구현·검증됨** (pytest 387, 2026-12-17; 이후 평가 53문항·린트 정리로 pytest 388, ruff 통과). |
+| **AF** | 문서 마무리: Langfuse 미도입 ADR 0020(사용자 결정), 면접 노트(계획 노드·관측 도구·402 오진 정정·꼬리 질문 10개·숫자 갱신), 아키텍처 리뷰 R8·R13·우선순위 갱신 | **완료** (문서만, 2026-12-18) |
 | **AE** | 공급자 402(크레딧 소진) → `LLM_QUOTA_EXCEEDED`(503), 평가 즉시 중단·부분 결과 표시, 공급자 어댑터 테스트(MockTransport). 반복 평가 실패의 진짜 원인 확정(레이트리밋 아님) | **구현·검증됨** (pytest 439, 2026-12-18). 평가·모델 비교는 **OpenRouter 크레딧 충전 필요(사용자)** |
 | **AD** | Query Planning 노드: `complex` 질문만 `plan`(최대 5단계, `prompts/plan.txt`) → SQL 생성에 힌트로 첨부, `agent_runs.plan`(0013)·응답 `plan`·질문 화면 표시, ADR 0019 | **구현·검증됨** (pytest 435, vitest 27, build, 2026-12-18) |
 | **AC** | 처리량: 가설(스레드풀) 측정으로 기각 → CPU 프로파일 → LangGraph 1회 컴파일(`build_graph()` lru_cache, ctx 는 config 로)·메타데이터 조회 합침. 동시 200건 8.54→9.70 req/s, `docs/performance.md` 2차 | **구현·검증됨** (pytest 429, 2026-12-18) |
@@ -653,7 +654,7 @@ querypilot/
 
 ### 4-4. 문서 규칙
 
-- **ADR**: `docs/adr/NNNN-kebab-title.md`, 번호 순차 증가(현재 0001~0019 → 다음은 **0020**). 구성은 `결정` / `한계`(필요 시 `결과`). 보안·아키텍처에 영향을 주는 결정은 구현과 **같은 커밋**에 ADR을 남긴다.
+- **ADR**: `docs/adr/NNNN-kebab-title.md`, 번호 순차 증가(현재 0001~0020 → 다음은 **0021**). 구성은 `결정` / `한계`(필요 시 `결과`). 보안·아키텍처에 영향을 주는 결정은 구현과 **같은 커밋**에 ADR을 남긴다.
 - **API 변경**은 같은 커밋에서 `docs/api.md`(메서드, 경로, 설명, 성공 코드, 주요 오류 코드)를 갱신한다.
 - 구조 변경은 `docs/architecture.md`, 보안 정책 변경은 `docs/security.md`에 반영한다.
 - 한계/미완료는 숨기지 않고 ADR의 `한계`나 보고의 "남은 문제"에 적는다.
