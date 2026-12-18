@@ -33,6 +33,13 @@ class OpenAICompatibleProvider:
             )
         except openai.APITimeoutError:
             raise LLMError("LLM_TIMEOUT", "AI 응답 시간이 초과되었습니다.") from None
+        except openai.APIStatusError as e:
+            if e.status_code == 402:
+                # 공급자 크레딧 소진: 재시도해도 소용없으므로 별도 코드로 구분한다(평가가 이 경우 중단)
+                logger.warning("llm call failed: quota exceeded status=402")
+                raise LLMError("LLM_QUOTA_EXCEEDED", "AI 사용 한도를 초과했습니다. 관리자에게 문의해 주세요.") from None
+            logger.warning("llm call failed: %s status=%s", type(e).__name__, e.status_code)
+            raise LLMError("LLM_FAILED", "AI 호출에 실패했습니다.", type(e).__name__) from None
         except openai.OpenAIError as e:
             # 키·내부 URL 이 섞일 수 있어 예외 문자열 대신 클래스 이름만 기록합니다.
             logger.warning(

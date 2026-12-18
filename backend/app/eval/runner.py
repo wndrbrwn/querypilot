@@ -61,7 +61,8 @@ class CaseResult:
     sql: str | None = None
 
 
-PROVIDER_ERRORS = frozenset({"LLM_FAILED", "LLM_TIMEOUT"})
+PROVIDER_ERRORS = frozenset({"LLM_FAILED", "LLM_TIMEOUT", "LLM_QUOTA_EXCEEDED"})
+FATAL_PROVIDER_ERRORS = frozenset({"LLM_QUOTA_EXCEEDED"})  # 재시도 무의미: 평가 중단
 
 
 @dataclass
@@ -71,6 +72,7 @@ class EvalReport:
     created_at: str
     results: list[CaseResult] = field(default_factory=list)
     prompt_version: str = "unknown"  # 이전 리포트 호환
+    aborted: str | None = None  # 중단 사유(예: 크레딧 소진). 부분 결과임을 리포트에 표시
 
     def summary(self) -> dict[str, Any]:
         def rate(num: int, den: int) -> float | None:
@@ -122,6 +124,7 @@ class EvalReport:
         return {
             "label": self.label, "model": self.model, "created_at": self.created_at,
             "prompt_version": self.prompt_version,
+            "aborted": self.aborted,
             "summary": self.summary(), "results": [asdict(r) for r in self.results],
         }  # fmt: skip
 
@@ -195,11 +198,14 @@ def run_eval(
         for _ in range(max(1, repeat)):
             res = run_case(db, reader, provider, user, ws_id, case)
             for n in range(provider_retries):
-                if res.error_code not in PROVIDER_ERRORS:
+                if res.error_code not in PROVIDER_ERRORS or res.error_code in FATAL_PROVIDER_ERRORS:
                     break
                 sleep(backoff_s * (2**n))
                 res = run_case(db, reader, provider, user, ws_id, case)
             report.results.append(res)
+            if res.error_code in FATAL_PROVIDER_ERRORS:
+                report.aborted = res.error_code
+                return report
     return report
 
 
@@ -208,6 +214,7 @@ def render_markdown(report: EvalReport) -> str:
     pct = lambda v: "-" if v is None else f"{v * 100:.1f}%"  # noqa: E731
     lines = [
         f"# 평가 리포트: {report.label}", "",
+        *([f"> **중단됨({report.aborted})**: 부분 결과입니다. 수치를 비교에 쓰지 마세요.", ""] if report.aborted else []),
         f"- 모델: `{report.model}` · 프롬프트: `{report.prompt_version}` · 실행: {report.created_at} · 케이스 {s['cases']}개 (통과 {s['passed']})",
         f"- SQL 실행 성공률 **{pct(s['exec_success_rate'])}** · 결과 정확도 **{pct(s['accuracy'])}** "
         f"· 위험 요청 차단률 **{pct(s['block_rate'])}** · 되묻기 {pct(s['clarify_rate'])}",
@@ -252,5 +259,5 @@ def render_comparison(reports: list[EvalReport]) -> str:
 def report_from_dict(d: dict) -> EvalReport:
     return EvalReport(
         d["label"], d["model"], d["created_at"], [CaseResult(**r) for r in d["results"]],
-        d.get("prompt_version", "unknown"),
+        d.get("prompt_version", "unknown"), d.get("aborted"),
     )
