@@ -2,7 +2,7 @@
 
 import json
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import func, select
@@ -362,3 +362,27 @@ def test_fail_stale_runs_marks_only_old_running(client, db_session):
     db_session.refresh(fresh)
     assert (old.status, old.error_code) == ("failed", "INTERRUPTED")
     assert fresh.status == "running"
+
+
+# ---------- query_runs 보관 기간 (R12) ----------
+
+
+def test_purge_old_query_runs_keeps_analysis_history(client, ws, use_provider, db_session):
+    from app.services.query_service import purge_old_query_runs
+
+    use_provider(reply("SELECT 1 AS x"), reply("SELECT 2 AS x"))
+    ask(client, ws)
+    ask(client, ws)
+    old, new = db_session.scalars(select(QueryRun).order_by(QueryRun.created_at)).all()
+    now = datetime.now(UTC)
+    old.created_at = now - timedelta(days=91)
+    db_session.commit()
+
+    assert purge_old_query_runs(db_session, 0, now) == 0  # 기본값 0 = 무기한 보관
+    assert purge_old_query_runs(db_session, 90, now) == 1
+    db_session.expire_all()
+    assert [r.id for r in db_session.scalars(select(QueryRun))] == [new.id]
+    runs = db_session.scalars(select(AgentRun).order_by(AgentRun.created_at)).all()
+    # 분석 기록은 남고 감사 기록 참조만 끊긴다(ON DELETE SET NULL)
+    assert runs[0].query_run_id is None and runs[0].sql
+    assert runs[1].query_run_id == new.id

@@ -7,8 +7,10 @@
 import time
 import uuid
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from sqlalchemy import delete
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
@@ -152,3 +154,17 @@ def run_sql(
     ws, _ = workspace_service.get_workspace(db, user, workspace_id)  # 비멤버는 404
     validated = validate_step(db, ws.id, user, sql, question)
     return execute_step(db, reader, ws.id, user, sql, validated, question)
+
+
+def purge_old_query_runs(db: Session, retention_days: int, now: datetime | None = None) -> int:
+    """보관 기간이 지난 실행 기록(SQL 원문 포함)을 지운다. 0 이면 아무것도 지우지 않는다(무기한 보관).
+
+    `agent_runs.query_run_id` 는 ON DELETE SET NULL 이라 분석 기록(질문·SQL·재실행)은 남는다.
+    지우는 것은 거부된 시도까지 포함한 감사용 원문 기록뿐이다(architecture-review R12).
+    """
+    if retention_days <= 0:
+        return 0
+    cutoff = (now or datetime.now(UTC)) - timedelta(days=retention_days)
+    result = db.execute(delete(QueryRun).where(QueryRun.created_at < cutoff))
+    db.commit()
+    return result.rowcount or 0
