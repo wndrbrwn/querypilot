@@ -78,6 +78,18 @@ export function AskPage() {
             </div>
           )}
           {result.explanation && <p className="text-fg-muted">{result.explanation}</p>}
+          {result.plan && result.plan.length > 0 && (
+            <div>
+              <p className="mb-1 text-xs font-medium uppercase tracking-wider text-fg-subtle">
+                분석 계획
+              </p>
+              <ol aria-label="분석 계획" className="list-decimal space-y-0.5 pl-5 text-sm text-fg-muted">
+                {result.plan.map((step, i) => (
+                  <li key={i}>{step}</li>
+                ))}
+              </ol>
+            </div>
+          )}
           {result.sql && (
             <div>
               <p className="mb-1 text-xs font-medium uppercase tracking-wider text-fg-subtle">

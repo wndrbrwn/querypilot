@@ -154,5 +154,6 @@ querypilot/
 - **API 타입 자동 생성(V)**: `api.d.ts` 를 OpenAPI 에서 생성, CI 가 불일치 검사.
 - **Workspace DB 롤(W)**: Workspace 마다 `qp_ws_<hex>` 롤, 실행기가 `SET LOCAL ROLE` → 검증기를 우회해도 다른 Workspace 테이블은 DB 가 거부. (ADR 0017)
 - **리뷰·운영 보강(X~Z)**: 시연 시나리오, 아키텍처 리뷰(`docs/architecture-review.md`), 결과 바이트 상한, 중단된 실행 기록 정리, 프롬프트 파일 분리·내용 해시 버전 기록. (ADR 0018)
+- **Query Planning(AD)**: 복합 질문만 분석 단계를 먼저 세워 SQL 생성에 힌트로 붙이고 응답·기록에 남긴다. (ADR 0019)
 - **부하 테스트(AA)**: LLM 지연 스텁으로 동시 60건에서 앱 DB 풀 고갈 발견 → LLM 호출 전·인증 직후 읽기 트랜잭션 반환으로 해결, 동시 100건 무오류. (`docs/performance.md`)
 - **미구현/후속**: Langfuse 연동, 모델 2종 이상 비교, 복합 질문 분해, SSE 진행 스트리밍, 외부 PostgreSQL 연결, AWS 실제 배포(코드는 완료, ADR 0016).

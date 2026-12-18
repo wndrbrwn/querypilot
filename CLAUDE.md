@@ -561,6 +561,7 @@ querypilot/
 | **M** | Phase 5 마무리: 서버 측 세션 무효화(`auth_sessions` 0009, logout/logout-all), Redis 레이트리밋(로그인·가입 IP당, 질문·업로드 사용자당), Playwright E2E 3개, ADR 0010. `redis`(서비스+패키지)·`@playwright/test` 승인됨 | **구현·검증됨** (pytest 368, vitest 25, E2E 3 passed, build 통과, 2026-12-17). Redis 는 compose 서비스(`REDIS_PASSWORD` 필수) |
 | **N** | Phase 6 전반: 평가 하네스(`app/eval/`, 38문항 데이터셋, 오라클/실모델 Provider, 리포트·비교 CLI), 검증기 AND/OR 오거부 버그 수정, ADR 0011 | **구현·검증됨** (pytest 376, 오라클 38/38, 2026-12-17). 실모델 1회 평가 완료(gpt-4o-mini 정확도 85.3%, 차단률 100%, $0.008, `docs/eval/gpt-4o-mini-baseline.md`; 실패 원인 대부분이 컬럼 값 미제공 → 배치 P 에서 해소). 이후 데이터셋 53문항으로 확장·`--repeat` 추가 |
 | **O** | Phase 6: 사용자당 일일 토큰 상한(`llm_calls` 집계, 429 `DAILY_TOKEN_LIMIT`, 마이그레이션 0010), 질문 태그 탈출 방어, 인젝션 회귀 테스트, ADR 0012 | **구현·검증됨** (pytest 387, 2026-12-17; 이후 평가 53문항·린트 정리로 pytest 388, ruff 통과). |
+| **AD** | Query Planning 노드: `complex` 질문만 `plan`(최대 5단계, `prompts/plan.txt`) → SQL 생성에 힌트로 첨부, `agent_runs.plan`(0013)·응답 `plan`·질문 화면 표시, ADR 0019 | **구현·검증됨** (pytest 435, vitest 27, build, 2026-12-18) |
 | **AC** | 처리량: 가설(스레드풀) 측정으로 기각 → CPU 프로파일 → LangGraph 1회 컴파일(`build_graph()` lru_cache, ctx 는 config 로)·메타데이터 조회 합침. 동시 200건 8.54→9.70 req/s, `docs/performance.md` 2차 | **구현·검증됨** (pytest 429, 2026-12-18) |
 | **AB** | 평가 신뢰성: 공급자 장애를 정확도와 분리 집계·케이스 재시도(백오프)·실패 상태 코드 로그, `docs/eval/gpt-4o-mini-repeat3.md`(장애 제외 정확도 88.1%, 차단률 100%) | **구현·검증됨** (pytest 429, 2026-12-18) |
 | **AA** | 부하 테스트(`infra/loadtest/loadtest.py`, `docker-compose.load.yml`, LLM 스텁 `STUB_DELAY_MS`) → 동시 60건 풀 고갈 500 발견·해결(`release_connection`: LLM 호출 전·인증 의존성 끝), `docs/performance.md` | **구현·검증됨** (pytest 427, 동시 100건 무오류, 2026-12-18) |
@@ -651,7 +652,7 @@ querypilot/
 
 ### 4-4. 문서 규칙
 
-- **ADR**: `docs/adr/NNNN-kebab-title.md`, 번호 순차 증가(현재 0001~0018 → 다음은 **0019**). 구성은 `결정` / `한계`(필요 시 `결과`). 보안·아키텍처에 영향을 주는 결정은 구현과 **같은 커밋**에 ADR을 남긴다.
+- **ADR**: `docs/adr/NNNN-kebab-title.md`, 번호 순차 증가(현재 0001~0019 → 다음은 **0020**). 구성은 `결정` / `한계`(필요 시 `결과`). 보안·아키텍처에 영향을 주는 결정은 구현과 **같은 커밋**에 ADR을 남긴다.
 - **API 변경**은 같은 커밋에서 `docs/api.md`(메서드, 경로, 설명, 성공 코드, 주요 오류 코드)를 갱신한다.
 - 구조 변경은 `docs/architecture.md`, 보안 정책 변경은 `docs/security.md`에 반영한다.
 - 한계/미완료는 숨기지 않고 ADR의 `한계`나 보고의 "남은 문제"에 적는다.

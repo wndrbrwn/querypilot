@@ -21,6 +21,8 @@ class OracleProvider:
         kind = RoutedFakeProvider._kind(messages)
         if kind == "intent":
             body = {"intent": "simple", "clarification": None}
+        elif kind == "plan":
+            body = {"steps": []}
         elif kind == "insight":
             body = {"insight": "평가용 고정 인사이트입니다."}
         else:

@@ -32,6 +32,7 @@ class AskResponse(BaseModel):
     insight: str | None
     chart_spec: ChartSpec | None
     agent_run_id: str
+    plan: list[str] | None = None  # 복합 질문의 분석 계획(없으면 null)
 
 
 class AnalysisItem(BaseModel):

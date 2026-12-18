@@ -47,4 +47,5 @@ def ask(
         insight=a.insight,
         chart_spec=a.chart_spec,
         agent_run_id=str(a.agent_run_id),
+        plan=a.plan,
     )

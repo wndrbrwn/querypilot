@@ -24,9 +24,9 @@ const ANSWER = {
   attempts: 1,
 };
 
-function renderPage(ws = WS) {
+function renderPage(ws = WS, answer: object = ANSWER) {
   const fn = stubFetchRoutes((url, init) => {
-    if (url.endsWith("/query") && init?.method === "POST") return jsonResponse(ANSWER);
+    if (url.endsWith("/query") && init?.method === "POST") return jsonResponse(answer);
     return jsonResponse(ws);
   });
   renderWithProviders(
@@ -53,6 +53,25 @@ describe("AskPage", () => {
     );
     const post = fn.mock.calls.find((c) => c[1]?.method === "POST");
     expect(JSON.parse(String(post?.[1]?.body))).toEqual({ question: "주문 수는?" });
+  });
+
+  it("복합 질문은 분석 계획을 보여준다", async () => {
+    renderPage(WS, { ...ANSWER, intent: "complex", plan: ["주문을 지역과 조인한다", "지역별 매출을 비교한다"] });
+    await screen.findByText("My WS");
+    await userEvent.type(screen.getByLabelText("질문"), "지역별 매출 비교");
+    await userEvent.click(screen.getByRole("button", { name: "질문하기" }));
+    const plan = await screen.findByRole("list", { name: "분석 계획" });
+    expect(plan).toHaveTextContent("주문을 지역과 조인한다");
+    expect(plan.querySelectorAll("li")).toHaveLength(2);
+  });
+
+  it("계획이 없으면 계획 영역을 그리지 않는다", async () => {
+    renderPage();
+    await screen.findByText("My WS");
+    await userEvent.type(screen.getByLabelText("질문"), "주문 수는?");
+    await userEvent.click(screen.getByRole("button", { name: "질문하기" }));
+    await screen.findByText(/SELECT count/);
+    expect(screen.queryByRole("list", { name: "분석 계획" })).toBeNull();
   });
 
   it("뷰어는 질문할 수 없다", async () => {

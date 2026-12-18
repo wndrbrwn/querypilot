@@ -48,6 +48,7 @@ class Answer:
     insight: str | None
     chart_spec: dict | None
     agent_run_id: uuid.UUID
+    plan: list[str] | None = None
 
 
 def check_daily_token_budget(db: Session, user: User) -> None:
@@ -102,6 +103,7 @@ def answer_question(
         run.status = status
         run.error_code = error_code
         run.intent = (state or {}).get("intent")
+        run.plan = (state or {}).get("plan")
         run.attempts = (state or {}).get("attempt", 0)
         run.input_tokens, run.output_tokens = ctx.in_tokens, ctx.out_tokens
         run.duration_ms = int((time.perf_counter() - started) * 1000)
@@ -147,6 +149,7 @@ def answer_question(
         insight=state.get("insight"),
         chart_spec=state.get("chart_spec"),
         agent_run_id=run.id,
+        plan=state.get("plan"),
     )
 
 

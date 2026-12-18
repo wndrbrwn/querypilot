@@ -6,6 +6,7 @@ const SQL =
 
 function content(system) {
   if (system.startsWith("You are an intent classifier")) return { intent: "simple", clarification: null };
+  if (system.startsWith("You plan SQL analyses")) return { steps: ["지역별로 고객을 묶어 센다"] };
   if (system.startsWith("You write short data insights")) return { insight: "E2E 인사이트: 지역별 고객 수를 집계했습니다." };
   return { sql: SQL, explanation: "지역별 고객 수를 셉니다.", clarification: null };
 }

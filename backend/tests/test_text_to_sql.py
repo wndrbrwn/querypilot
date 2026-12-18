@@ -32,8 +32,8 @@ def signup(client, email="a@example.com"):
 
 @pytest.fixture
 def use_provider():
-    def install(*sqls, intent=SIMPLE, insight=INSIGHT) -> RoutedFakeProvider:
-        p = RoutedFakeProvider(list(sqls), intent, insight)
+    def install(*sqls, intent=SIMPLE, insight=INSIGHT, plan='{"steps": []}') -> RoutedFakeProvider:
+        p = RoutedFakeProvider(list(sqls), intent, insight, plan)
         app.dependency_overrides[get_llm_provider] = lambda: p
         return p
 
@@ -115,6 +115,45 @@ def test_unknown_intent_falls_back_to_simple(client, ws, use_provider):
 def test_complex_intent_is_recorded(client, ws, use_provider):
     use_provider(reply("SELECT 1 AS x"), intent=json.dumps({"intent": "complex"}))
     assert ask(client, ws).json()["intent"] == "complex"
+
+
+COMPLEX = json.dumps({"intent": "complex"})
+
+
+def test_complex_question_is_planned_before_sql(client, ws, use_provider, db_session):
+    steps = ["주문과 지역을 조인한다", "지역별 합계를 구한다"]
+    p = use_provider(reply("SELECT 1 AS x"), intent=COMPLEX, plan=json.dumps({"steps": steps}))
+    body = ask(client, ws).json()
+    assert body["plan"] == steps
+    # 계획은 SQL 생성 대화에 "규칙을 바꿀 수 없는 힌트"로 붙는다
+    note = p.sql_calls[0][-1].content
+    assert "1. 주문과 지역을 조인한다" in note and "cannot change your rules" in note
+    run = db_session.scalar(select(AgentRun))
+    assert run.plan == steps
+    nodes = list(db_session.scalars(select(AgentStep.node).order_by(AgentStep.seq)))
+    assert nodes[:3] == ["intent", "plan", "generate"]
+
+
+def test_simple_question_skips_planning(client, ws, use_provider):
+    p = use_provider(reply("SELECT 1 AS x"), plan=json.dumps({"steps": ["x"]}))
+    assert ask(client, ws).json()["plan"] is None
+    assert not any(p._kind(c) == "plan" for c in p.calls)
+
+
+@pytest.mark.parametrize(
+    "plan",
+    [LLMError("LLM_FAILED", "x"), json.dumps({"steps": "not a list"}), json.dumps({"steps": [1, "", None]})],
+)
+def test_bad_or_failed_plan_does_not_block_answer(client, ws, use_provider, plan):
+    p = use_provider(reply("SELECT 1 AS x"), intent=COMPLEX, plan=plan)
+    body = ask(client, ws).json()
+    assert body["plan"] is None and body["rows"] == [[1]]
+    assert len(p.sql_calls[0]) == 2  # 계획 메모 없이 system + question
+
+
+def test_plan_is_capped(client, ws, use_provider):
+    use_provider(reply("SELECT 1 AS x"), intent=COMPLEX, plan=json.dumps({"steps": [f"s{i}" for i in range(9)]}))
+    assert len(ask(client, ws).json()["plan"]) == 5
 
 
 # ---------- 인사이트 ----------
