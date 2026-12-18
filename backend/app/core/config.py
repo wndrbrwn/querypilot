@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
 
@@ -53,6 +53,8 @@ class Settings(BaseSettings):
     query_pool_size: int = 10
     # 넓은 텍스트 컬럼·string_agg 로 결과가 커지는 경우 대비(행 상한과 별개). 응답·LLM 프롬프트 보호
     query_max_result_bytes: int = 5_000_000
+    # query_runs(감사 기록, SQL 원문 포함) 보관 일수. 0 이면 무기한 보관(기본, R12). 기동 시 1회 정리
+    query_run_retention_days: int = Field(default=0, ge=0)
 
     # Redis (레이트리밋). 장애 시 fail-open (ADR 0010)
     redis_host: str = "localhost"

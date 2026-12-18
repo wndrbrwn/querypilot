@@ -1,3 +1,4 @@
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -13,9 +14,10 @@ from app.core.security_headers import SecurityHeadersMiddleware
 from app.core.spa import mount_spa
 from app.db.reader_role import ensure_query_reader
 from app.db.session import get_analytics_engine, get_session_factory
-from app.services import text_to_sql_service
+from app.services import query_service, text_to_sql_service
 
 settings = get_settings()
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -24,6 +26,9 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     ensure_query_reader(get_analytics_engine(), settings)
     with get_session_factory()() as db:
         text_to_sql_service.fail_stale_runs(db)
+        purged = query_service.purge_old_query_runs(db, settings.query_run_retention_days)
+        if purged:
+            logger.info("purged %d query_runs older than %d days", purged, settings.query_run_retention_days)
     yield
 
 

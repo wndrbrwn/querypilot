@@ -40,7 +40,7 @@
 | R9 | `query_reader` 풀 10, 초과 대기 5초 후 실패 | 낮음 | 수용(동시 실행 상한 역할) | `db/session.py` |
 | R10 | CloudFront 오리진 대기 60초 → 재시도가 길면 504 | 낮음 | 수용 | ADR 0016 |
 | R11 | 프로세스가 죽으면 `agent_runs.status=running` 이 남음(목록에서는 숨김) | 낮음 | **해결**: 기동 시 30분 넘은 running 을 `failed`/`INTERRUPTED` 로 정리 | `text_to_sql_service.fail_stale_runs` |
-| R12 | `query_runs` 에 SQL 원문(리터럴에 값 포함 가능) 무기한 보관 | 낮음 | 미해결. 보관 기간 정책 필요 | ADR 0005 |
+| R12 | `query_runs` 에 SQL 원문(리터럴에 값 포함 가능) 무기한 보관 | 낮음 | **해결**: `QUERY_RUN_RETENTION_DAYS`(기본 0=무기한, 설정 시 기동 때 삭제, 분석 기록은 유지) | ADR 0005 |
 | R13 | 공급자 크레딧 소진(402)이 일반 장애처럼 보여 진단 지연·평가 왜곡 | 중간 | **해결**: `LLM_QUOTA_EXCEEDED`(503) 분리, 평가 즉시 중단, 장애 제외 정확도 별도 집계. 크레딧 잔액 알림은 공급자 설정(운영) | `docs/eval/gpt-4o-mini-repeat3.md` |
 
 ## 4. 규모가 커지면 (10배·100배)
@@ -72,4 +72,4 @@
 4. ~~Query Planning 노드~~ (해결, ADR 0019). ~~Langfuse~~ 도입 안 함(ADR 0020)
 5. 평가 `--repeat 3`·모델 3종 비교·계획 노드 효과 측정 — **OpenRouter 크레딧 충전 후**(R13)
 6. 실제 AWS 배포(사용자 계정 필요, ADR 0016)
-7. R12 `query_runs` 보관 기간 정책
+7. ~~R12 `query_runs` 보관 기간 정책~~ (해결)
