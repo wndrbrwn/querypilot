@@ -8,7 +8,7 @@ import hashlib
 from pathlib import Path
 
 _DIR = Path(__file__).parent
-NAMES = ("intent", "sql", "insight")
+NAMES = ("intent", "plan", "sql", "insight")
 
 
 def load(name: str) -> str:

@@ -568,6 +568,8 @@ export interface components {
             chart_spec: components["schemas"]["ChartSpec"] | null;
             /** Agent Run Id */
             agent_run_id: string;
+            /** Plan */
+            plan?: string[] | null;
         };
         /**
          * ChartSpec

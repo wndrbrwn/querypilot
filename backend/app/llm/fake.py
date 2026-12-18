@@ -22,8 +22,12 @@ class RoutedFakeProvider:
     intent / insight 는 고정 응답, sqls 는 SQL 생성 호출마다 하나씩 소비합니다.
     """
 
-    def __init__(self, sqls: list[str | LLMError], intent: str | LLMError, insight: str | LLMError):
+    def __init__(
+        self, sqls: list[str | LLMError], intent: str | LLMError, insight: str | LLMError,
+        plan: str | LLMError = '{"steps": []}',
+    ):  # fmt: skip
         self.sqls = list(sqls)
+        self.plan = plan
         self.intent = intent
         self.insight = insight
         self.calls: list[list[LLMMessage]] = []
@@ -39,12 +43,14 @@ class RoutedFakeProvider:
             return "intent"
         if head.startswith("You write short data insights"):
             return "insight"
+        if head.startswith("You plan SQL analyses"):
+            return "plan"
         return "sql"
 
     def complete_json(self, messages: list[LLMMessage]) -> LLMResult:
         self.calls.append(messages)
         kind = self._kind(messages)
-        fixed = {"intent": self.intent, "insight": self.insight}
+        fixed = {"intent": self.intent, "insight": self.insight, "plan": self.plan}
         item = self.sqls.pop(0) if kind == "sql" else fixed[kind]
         if isinstance(item, LLMError):
             raise item
