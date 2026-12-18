@@ -63,9 +63,7 @@ def check_daily_token_budget(db: Session, user: User) -> None:
         )
     )
     if int(used or 0) >= limit:
-        raise AppError(
-            429, "DAILY_TOKEN_LIMIT", "오늘의 AI 사용 한도를 모두 사용했습니다. 내일 다시 시도해 주세요."
-        )
+        raise AppError(429, "DAILY_TOKEN_LIMIT", "오늘의 AI 사용 한도를 모두 사용했습니다. 내일 다시 시도해 주세요.")
 
 
 def answer_question(
@@ -83,7 +81,9 @@ def answer_question(
     # 메타데이터를 한 번만 읽어 세 곳에 쓴다(질문 1건에 같은 조회를 여러 번 하던 것 정리, docs/performance.md)
     sources = data_repository.list_sources(db, ws.id)
     schema_ctx = build_schema_context(db, ws.id, sources=sources)
-    intent_ctx = build_schema_context(db, ws.id, with_values=False, sources=sources)  # 값 목록은 의도 분류를 흐트러뜨림(ADR 0013)
+    intent_ctx = build_schema_context(
+        db, ws.id, with_values=False, sources=sources
+    )  # 값 목록은 의도 분류를 흐트러뜨림(ADR 0013)
     sensitive = sensitive_columns(db, ws.id, sources=sources)
     if schema_ctx is None:
         raise AppError(409, "NO_DATA_SOURCE", "먼저 데이터 소스를 추가해 주세요.")

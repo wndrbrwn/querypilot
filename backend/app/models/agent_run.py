@@ -29,9 +29,7 @@ class AgentRun(Base):
 
     __tablename__ = "agent_runs"
     __table_args__ = (
-        CheckConstraint(
-            "status IN ('running', 'success', 'clarification', 'failed')", name="status_valid"
-        ),
+        CheckConstraint("status IN ('running', 'success', 'clarification', 'failed')", name="status_valid"),
         Index("ix_agent_runs_workspace_id_created_at", "workspace_id", "created_at"),
     )
 
@@ -46,9 +44,7 @@ class AgentRun(Base):
     input_tokens: Mapped[int] = mapped_column(Integer, server_default="0")
     output_tokens: Mapped[int] = mapped_column(Integer, server_default="0")
     duration_ms: Mapped[int | None] = mapped_column(Integer)
-    query_run_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("query_runs.id", ondelete="SET NULL")
-    )
+    query_run_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("query_runs.id", ondelete="SET NULL"))
     sql: Mapped[str | None] = mapped_column(Text)  # 실행된(재작성된) SQL
     row_count: Mapped[int | None] = mapped_column(Integer)
     insight: Mapped[str | None] = mapped_column(Text)

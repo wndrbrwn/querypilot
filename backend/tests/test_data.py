@@ -96,11 +96,7 @@ def test_viewer_cannot_load_sample(client_factory, db_session):
     signup(a, "a@example.com")
     b_user = signup(b, "b@example.com")
     ws_id = make_ws(a)
-    db_session.add(
-        WorkspaceMember(
-            workspace_id=uuid.UUID(ws_id), user_id=uuid.UUID(b_user["id"]), role=ROLE_VIEWER
-        )
-    )
+    db_session.add(WorkspaceMember(workspace_id=uuid.UUID(ws_id), user_id=uuid.UUID(b_user["id"]), role=ROLE_VIEWER))
     db_session.commit()
     r = load_sample(b, ws_id)
     assert r.status_code == 403 and r.json()["error"]["code"] == "FORBIDDEN"

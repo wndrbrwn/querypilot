@@ -4,6 +4,7 @@ Revision ID: 0005
 Revises: 0004
 Create Date: 2026-12-17
 """
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -29,12 +30,8 @@ def upgrade() -> None:
         sa.Column("cost_usd", sa.Numeric(precision=12, scale=6), nullable=False),
         sa.Column("prompt_sha256", sa.String(length=64), nullable=False),
         sa.Column("prompt_chars", sa.Integer(), nullable=False),
-        sa.Column(
-            "created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
-        ),
-        sa.CheckConstraint(
-            "status IN ('success', 'error')", name=op.f("ck_llm_calls_status_valid")
-        ),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.CheckConstraint("status IN ('success', 'error')", name=op.f("ck_llm_calls_status_valid")),
         sa.ForeignKeyConstraint(
             ["workspace_id"],
             ["workspaces.id"],
@@ -49,9 +46,7 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_llm_calls")),
     )
-    op.create_index(
-        "ix_llm_calls_workspace_id_created_at", "llm_calls", ["workspace_id", "created_at"]
-    )
+    op.create_index("ix_llm_calls_workspace_id_created_at", "llm_calls", ["workspace_id", "created_at"])
 
 
 def downgrade() -> None:

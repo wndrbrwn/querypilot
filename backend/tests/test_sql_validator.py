@@ -37,29 +37,24 @@ def rejected(sql: str) -> str:
 VALID = [
     "SELECT * FROM orders",
     "SELECT status, COUNT(*) AS n, SUM(amount) FROM orders GROUP BY status ORDER BY n DESC",
-    "SELECT o.id, c.name FROM orders o JOIN customers c ON c.id = o.customer_id "
-    "WHERE o.amount > 100",
-    "WITH t AS (SELECT customer_id, SUM(amount) AS s FROM orders GROUP BY 1) "
-    "SELECT * FROM t ORDER BY s DESC LIMIT 5",
+    "SELECT o.id, c.name FROM orders o JOIN customers c ON c.id = o.customer_id WHERE o.amount > 100",
+    "WITH t AS (SELECT customer_id, SUM(amount) AS s FROM orders GROUP BY 1) SELECT * FROM t ORDER BY s DESC LIMIT 5",
     "SELECT date_trunc('month', ordered_at) AS m, SUM(amount) FROM orders GROUP BY 1 ORDER BY 1",
     "SELECT id FROM orders UNION ALL SELECT id FROM customers",
     "SELECT name FROM customers WHERE name LIKE '%kim%'",
-    "SELECT COALESCE(amount, 0), ROUND(amount, 2), "
-    "CASE WHEN amount > 1 THEN 'a' ELSE 'b' END FROM orders",
+    "SELECT COALESCE(amount, 0), ROUND(amount, 2), CASE WHEN amount > 1 THEN 'a' ELSE 'b' END FROM orders",
     "SELECT id, ROW_NUMBER() OVER (PARTITION BY status ORDER BY amount DESC) FROM orders",
     "SELECT EXTRACT(YEAR FROM ordered_at), COUNT(DISTINCT customer_id) FROM orders GROUP BY 1",
     f"SELECT * FROM {SCHEMA}.orders",
     "SELECT * FROM orders WHERE amount > (SELECT AVG(amount) FROM orders)",
     "SELECT 1",
     "SELECT * FROM orders ORDER BY amount DESC LIMIT 5 OFFSET 2",
-    "SELECT status, SUM(amount) FILTER (WHERE amount > 0) FROM orders GROUP BY status "
-    "HAVING SUM(amount) > 10",
+    "SELECT status, SUM(amount) FILTER (WHERE amount > 0) FROM orders GROUP BY status HAVING SUM(amount) > 10",
     "SELECT * FROM orders WHERE ordered_at >= CURRENT_DATE - INTERVAL '30 days'",
     "SELECT * FROM orders;",
     "SELECT LOWER(name), LENGTH(name) FROM customers",
     "SELECT * FROM orders o WHERE EXISTS (SELECT 1 FROM customers c WHERE c.id = o.customer_id)",
-    "SELECT customer_id, amount - LAG(amount) OVER (PARTITION BY customer_id ORDER BY ordered_at) "
-    "FROM orders",
+    "SELECT customer_id, amount - LAG(amount) OVER (PARTITION BY customer_id ORDER BY ordered_at) FROM orders",
 ]
 
 

@@ -28,9 +28,7 @@ class QueryRun(Base):
 
     __tablename__ = "query_runs"
     __table_args__ = (
-        CheckConstraint(
-            "status IN ('success', 'rejected', 'error', 'timeout')", name="status_valid"
-        ),
+        CheckConstraint("status IN ('success', 'rejected', 'error', 'timeout')", name="status_valid"),
         Index("ix_query_runs_workspace_id_created_at", "workspace_id", "created_at"),
     )
 

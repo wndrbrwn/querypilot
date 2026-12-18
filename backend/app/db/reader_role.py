@@ -39,9 +39,7 @@ def ensure_query_reader(owner_engine: Engine, settings: Settings) -> None:
     password = sql.Literal(settings.query_reader_password.get_secret_value())
 
     with owner_engine.begin() as conn:
-        exists = _fetch_all(
-            conn, "SELECT 1 FROM pg_roles WHERE rolname = %s", (settings.query_reader_user,)
-        )
+        exists = _fetch_all(conn, "SELECT 1 FROM pg_roles WHERE rolname = %s", (settings.query_reader_user,))
         if not exists:
             _execute(conn, sql.SQL("CREATE ROLE {} LOGIN").format(role))
         # 비밀번호 갱신과 권한 제한을 매번 다시 적용합니다.
@@ -55,9 +53,7 @@ def ensure_query_reader(owner_engine: Engine, settings: Settings) -> None:
         # 롤 단위 기본값: 연결 옵션이 빠져도 읽기 전용·시간 제한이 유지됩니다.
         _execute(
             conn,
-            sql.SQL("ALTER ROLE {} IN DATABASE {} SET default_transaction_read_only = on").format(
-                role, analytics_db
-            ),
+            sql.SQL("ALTER ROLE {} IN DATABASE {} SET default_transaction_read_only = on").format(role, analytics_db),
         )
         _execute(
             conn,
@@ -79,15 +75,11 @@ def ensure_query_reader(owner_engine: Engine, settings: Settings) -> None:
         # 기존 schema 마다 Workspace 롤을 만들어 그 롤로만 읽게 한다.
         _execute(
             conn,
-            sql.SQL("ALTER DEFAULT PRIVILEGES FOR ROLE {} REVOKE USAGE ON SCHEMAS FROM {}").format(
-                owner, role
-            ),
+            sql.SQL("ALTER DEFAULT PRIVILEGES FOR ROLE {} REVOKE USAGE ON SCHEMAS FROM {}").format(owner, role),
         )
         _execute(
             conn,
-            sql.SQL("ALTER DEFAULT PRIVILEGES FOR ROLE {} REVOKE SELECT ON TABLES FROM {}").format(
-                owner, role
-            ),
+            sql.SQL("ALTER DEFAULT PRIVILEGES FOR ROLE {} REVOKE SELECT ON TABLES FROM {}").format(owner, role),
         )
         for (schema,) in _fetch_all(conn, "SELECT nspname FROM pg_namespace"):
             if _WS_SCHEMA_RE.fullmatch(schema):

@@ -42,9 +42,7 @@ class OpenAICompatibleProvider:
             raise LLMError("LLM_FAILED", "AI 호출에 실패했습니다.", type(e).__name__) from None
         except openai.OpenAIError as e:
             # 키·내부 URL 이 섞일 수 있어 예외 문자열 대신 클래스 이름만 기록합니다.
-            logger.warning(
-                "llm call failed: %s status=%s", type(e).__name__, getattr(e, "status_code", None)
-            )
+            logger.warning("llm call failed: %s status=%s", type(e).__name__, getattr(e, "status_code", None))
             raise LLMError("LLM_FAILED", "AI 호출에 실패했습니다.", type(e).__name__) from None
         usage = resp.usage
         return LLMResult(

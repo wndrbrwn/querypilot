@@ -38,9 +38,7 @@ def file_extension(filename: str) -> str:
 
 
 def _mismatch() -> AppError:
-    return AppError(
-        415, "FILE_CONTENT_MISMATCH", "파일 내용이 확장자와 일치하지 않습니다."
-    )
+    return AppError(415, "FILE_CONTENT_MISMATCH", "파일 내용이 확장자와 일치하지 않습니다.")
 
 
 def _macro() -> AppError:

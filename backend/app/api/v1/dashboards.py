@@ -51,25 +51,19 @@ def delete(workspace_id: uuid.UUID, dashboard_id: uuid.UUID, user: CurrentUser, 
 
 
 @router.post("/{dashboard_id}/items", response_model=DashboardItemResponse, status_code=201)
-def add_item(
-    workspace_id: uuid.UUID, dashboard_id: uuid.UUID, body: AddItemRequest, user: CurrentUser, db: DbSession
-):
+def add_item(workspace_id: uuid.UUID, dashboard_id: uuid.UUID, body: AddItemRequest, user: CurrentUser, db: DbSession):
     item = dashboard_service.add_item(db, user, workspace_id, dashboard_id, body.analysis_id)
     return _item(db, item, dashboard_service.analyses_of(db, [item]))
 
 
 @router.delete("/{dashboard_id}/items/{item_id}", status_code=204)
-def remove_item(
-    workspace_id: uuid.UUID, dashboard_id: uuid.UUID, item_id: uuid.UUID, user: CurrentUser, db: DbSession
-):
+def remove_item(workspace_id: uuid.UUID, dashboard_id: uuid.UUID, item_id: uuid.UUID, user: CurrentUser, db: DbSession):
     dashboard_service.remove_item(db, user, workspace_id, dashboard_id, item_id)
     return Response(status_code=204)
 
 
 @router.get("/{dashboard_id}/items/{item_id}/result", response_model=ResultResponse)
-def item_result(
-    workspace_id: uuid.UUID, dashboard_id: uuid.UUID, item_id: uuid.UUID, user: CurrentUser, db: DbSession
-):
+def item_result(workspace_id: uuid.UUID, dashboard_id: uuid.UUID, item_id: uuid.UUID, user: CurrentUser, db: DbSession):
     o = dashboard_service.item_result(db, get_reader_engine(), user, workspace_id, dashboard_id, item_id)
     return ResultResponse(
         columns=o.columns, rows=analysis_service.json_safe_rows(o.rows), truncated=o.truncated,

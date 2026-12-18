@@ -116,9 +116,7 @@ def create_and_load(conn: Connection, schema: str) -> None:
         cols = list(rows[0].keys())
         col_sql = ", ".join(quote_ident(c) for c in cols)
         val_sql = ", ".join(f":{c}" for c in cols)
-        conn.execute(
-            text(f"INSERT INTO {s}.{quote_ident(table)} ({col_sql}) VALUES ({val_sql})"), rows
-        )
+        conn.execute(text(f"INSERT INTO {s}.{quote_ident(table)} ({col_sql}) VALUES ({val_sql})"), rows)
 
 
 def drop_tables(engine: Engine, schema: str) -> None:

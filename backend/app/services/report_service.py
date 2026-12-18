@@ -21,9 +21,7 @@ MAX_REPORTS = 200
 ReportFormat = Literal["md", "html"]
 
 
-def create(
-    db: Session, user: User, workspace_id: uuid.UUID, title: str, analysis_ids: list[uuid.UUID]
-) -> Report:
+def create(db: Session, user: User, workspace_id: uuid.UUID, title: str, analysis_ids: list[uuid.UUID]) -> Report:
     ws, role = workspace_service.get_workspace(db, user, workspace_id)
     require_writer(role)
     ids = list(dict.fromkeys(analysis_ids))  # 중복 제거, 순서 유지
@@ -66,7 +64,9 @@ def delete(db: Session, user: User, workspace_id: uuid.UUID, report_id: uuid.UUI
 
 
 def runs_of(db: Session, report: Report) -> list[AgentRun]:
-    by_id = {r.id: r for r in db.scalars(select(AgentRun).where(AgentRun.id.in_([i.agent_run_id for i in report.items])))}
+    by_id = {
+        r.id: r for r in db.scalars(select(AgentRun).where(AgentRun.id.in_([i.agent_run_id for i in report.items])))
+    }
     return [by_id[i.agent_run_id] for i in report.items if i.agent_run_id in by_id]
 
 

@@ -4,6 +4,7 @@ Revision ID: 0001
 Revises:
 Create Date: 2026-12-17
 """
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -40,9 +41,7 @@ def upgrade() -> None:
         sa.Column("user_id", sa.Uuid(), nullable=False),
         sa.Column("role", sa.String(length=20), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
-        sa.CheckConstraint(
-            "role IN ('owner', 'editor', 'viewer')", name=op.f("ck_workspace_members_role_valid")
-        ),
+        sa.CheckConstraint("role IN ('owner', 'editor', 'viewer')", name=op.f("ck_workspace_members_role_valid")),
         sa.ForeignKeyConstraint(
             ["user_id"],
             ["users.id"],

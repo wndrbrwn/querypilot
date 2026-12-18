@@ -93,9 +93,7 @@ def _item(db: Session, user: User, workspace_id: uuid.UUID, dashboard_id: uuid.U
     return d, item
 
 
-def remove_item(
-    db: Session, user: User, workspace_id: uuid.UUID, dashboard_id: uuid.UUID, item_id: uuid.UUID
-) -> None:
+def remove_item(db: Session, user: User, workspace_id: uuid.UUID, dashboard_id: uuid.UUID, item_id: uuid.UUID) -> None:
     _writer_ws(db, user, workspace_id)
     _, item = _item(db, user, workspace_id, dashboard_id, item_id)
     db.delete(item)

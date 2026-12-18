@@ -55,9 +55,7 @@ def import_file(
 
     taken_physical = data_repository.physical_names(db, ws.id)
     if len(taken_physical) + len(parsed) > MAX_TABLES_PER_WORKSPACE:
-        raise AppError(
-            409, "TABLE_LIMIT_REACHED", f"Workspace당 테이블은 최대 {MAX_TABLES_PER_WORKSPACE}개입니다."
-        )
+        raise AppError(409, "TABLE_LIMIT_REACHED", f"Workspace당 테이블은 최대 {MAX_TABLES_PER_WORKSPACE}개입니다.")
 
     stem = PurePosixPath(display_filename).stem or "table"
     taken_display: set[str] = set()
@@ -94,9 +92,7 @@ def import_file(
 
     display_names = {t.physical_name: t.display_name for t in prepared}
     try:
-        source = data_repository.create_source(
-            db, ws.id, source_name, KIND_UPLOAD, schema, profiles, display_names
-        )
+        source = data_repository.create_source(db, ws.id, source_name, KIND_UPLOAD, schema, profiles, display_names)
         data_repository.create_upload(
             db,
             ws.id,

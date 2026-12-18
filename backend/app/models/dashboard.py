@@ -19,9 +19,7 @@ class Dashboard(Base):
     name: Mapped[str] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    items: Mapped[list["DashboardItem"]] = relationship(
-        cascade="all, delete-orphan", order_by="DashboardItem.position"
-    )
+    items: Mapped[list["DashboardItem"]] = relationship(cascade="all, delete-orphan", order_by="DashboardItem.position")
 
 
 class DashboardItem(Base):
@@ -47,9 +45,7 @@ class Report(Base):
     title: Mapped[str] = mapped_column(String(200))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    items: Mapped[list["ReportItem"]] = relationship(
-        cascade="all, delete-orphan", order_by="ReportItem.position"
-    )
+    items: Mapped[list["ReportItem"]] = relationship(cascade="all, delete-orphan", order_by="ReportItem.position")
 
 
 class ReportItem(Base):

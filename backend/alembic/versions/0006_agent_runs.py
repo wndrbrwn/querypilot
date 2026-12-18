@@ -4,6 +4,7 @@ Revision ID: 0006
 Revises: 0005
 Create Date: 2026-12-17
 """
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -27,9 +28,7 @@ def upgrade() -> None:
         sa.Column("input_tokens", sa.Integer(), server_default="0", nullable=False),
         sa.Column("output_tokens", sa.Integer(), server_default="0", nullable=False),
         sa.Column("duration_ms", sa.Integer(), nullable=True),
-        sa.Column(
-            "created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
-        ),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
         sa.CheckConstraint(
             "status IN ('running', 'success', 'clarification', 'failed')",
             name=op.f("ck_agent_runs_status_valid"),
@@ -48,9 +47,7 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_agent_runs")),
     )
-    op.create_index(
-        "ix_agent_runs_workspace_id_created_at", "agent_runs", ["workspace_id", "created_at"]
-    )
+    op.create_index("ix_agent_runs_workspace_id_created_at", "agent_runs", ["workspace_id", "created_at"])
     op.create_table(
         "agent_steps",
         sa.Column("id", sa.Uuid(), nullable=False),
@@ -62,12 +59,8 @@ def upgrade() -> None:
         sa.Column("duration_ms", sa.Integer(), nullable=False),
         sa.Column("input_tokens", sa.Integer(), server_default="0", nullable=False),
         sa.Column("output_tokens", sa.Integer(), server_default="0", nullable=False),
-        sa.Column(
-            "created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
-        ),
-        sa.CheckConstraint(
-            "status IN ('success', 'error')", name=op.f("ck_agent_steps_status_valid")
-        ),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
+        sa.CheckConstraint("status IN ('success', 'error')", name=op.f("ck_agent_steps_status_valid")),
         sa.ForeignKeyConstraint(
             ["agent_run_id"],
             ["agent_runs.id"],

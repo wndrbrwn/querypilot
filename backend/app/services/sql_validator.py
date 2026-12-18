@@ -63,9 +63,7 @@ class ValidatedSql:
 
 
 # 최상위로 허용되는 노드. 집합 연산(UNION/INTERSECT/EXCEPT)은 SetOperation 계열입니다.
-_ROOT_TYPES: tuple[type, ...] = tuple(
-    t for t in (exp.Select, getattr(exp, "SetOperation", exp.Union)) if t is not None
-)
+_ROOT_TYPES: tuple[type, ...] = tuple(t for t in (exp.Select, getattr(exp, "SetOperation", exp.Union)) if t is not None)
 
 # 트리 어디에 있어도 안 되는 노드 (데이터 변경 CTE, SELECT INTO, FOR UPDATE, 파라미터 등)
 _FORBIDDEN_NAMES = (

@@ -18,9 +18,7 @@ def _too_large(limit: int) -> AppError:
 
 
 @router.post("/data-sources/sample", response_model=DataSourceResponse, status_code=201)
-def load_sample(
-    workspace_id: uuid.UUID, user: CurrentUser, db: DbSession, analytics: AnalyticsEngine
-):
+def load_sample(workspace_id: uuid.UUID, user: CurrentUser, db: DbSession, analytics: AnalyticsEngine):
     return data_service.load_sample(db, analytics, user, workspace_id)
 
 
@@ -54,9 +52,7 @@ async def upload_file(
             raise _too_large(limit)
         chunks.append(chunk)
 
-    return await run_in_threadpool(
-        upload_service.import_file, db, analytics, ws, user, filename, b"".join(chunks)
-    )
+    return await run_in_threadpool(upload_service.import_file, db, analytics, ws, user, filename, b"".join(chunks))
 
 
 @router.get("/data-sources", response_model=list[DataSourceResponse])

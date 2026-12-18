@@ -65,9 +65,7 @@ def start_session(db: Session, user: User, settings: Settings) -> str:
     """세션 행을 만들고 그 id 를 jti 로 가진 토큰을 발급한다. 만료된 이전 세션은 함께 정리한다."""
     now = datetime.now(UTC)
     db.execute(delete(AuthSession).where(AuthSession.user_id == user.id, AuthSession.expires_at < now))
-    session = AuthSession(
-        user_id=user.id, expires_at=now + timedelta(minutes=settings.access_token_expire_minutes)
-    )
+    session = AuthSession(user_id=user.id, expires_at=now + timedelta(minutes=settings.access_token_expire_minutes))
     db.add(session)
     db.commit()
     return create_access_token(

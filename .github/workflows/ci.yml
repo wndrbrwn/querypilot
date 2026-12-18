@@ -57,6 +57,7 @@ jobs:
       # 잠금 파일로 설치해 로컬·CI 버전을 일치시킨다
       - run: pip install -r requirements.lock.txt
       - run: ruff check app tests
+      - run: ruff format --check app tests alembic
       - run: pytest -q -p no:cacheprovider
       # 프론트 API 타입(src/types/api.d.ts)이 백엔드 OpenAPI 와 어긋나면 실패시킨다.
       # 고치는 법: 백엔드를 띄우고 frontend 에서 npm run gen:api 후 커밋

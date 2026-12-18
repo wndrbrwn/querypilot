@@ -83,9 +83,7 @@ def profile_tables(conn: Connection, schema: str, table_names: list[str]) -> lis
             q = quote_ident(c.name)
             select_parts.append(f"count({q}) AS nn_{i}")
             select_parts.append(f"count(DISTINCT {q}) AS d_{i}")
-        stats = conn.execute(
-            text(f"SELECT {', '.join(select_parts)} FROM {s}.{quote_ident(table_name)}")
-        ).one()
+        stats = conn.execute(text(f"SELECT {', '.join(select_parts)} FROM {s}.{quote_ident(table_name)}")).one()
         n = stats[0]
         for i, c in enumerate(cols):
             non_null, distinct = stats[1 + 2 * i], stats[2 + 2 * i]

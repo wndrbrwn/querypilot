@@ -52,7 +52,10 @@ def _cmd_run(args) -> int:
     settings.llm_daily_token_limit = 0  # 평가 전용 계정이므로 일일 상한을 적용하지 않는다
     if args.provider == "oracle":
         answers = {
-            c["question"]: {"sql": c.get("gold_sql") or c.get("oracle_sql"), "clarification": c.get("oracle_clarification")}
+            c["question"]: {
+                "sql": c.get("gold_sql") or c.get("oracle_sql"),
+                "clarification": c.get("oracle_clarification"),
+            }
             for c in cases
         }
         provider, model = OracleProvider(answers), "oracle"

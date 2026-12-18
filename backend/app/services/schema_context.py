@@ -23,15 +23,15 @@ def build_schema_context(
             lines.append(f"TABLE {table.physical_name}  -- {table.row_count} rows")
             for c in table.columns:
                 note = "  -- 민감 정보(결과에 그대로 노출하지 말 것)" if c.is_sensitive else ""
-                if with_values and c.value_samples and not c.is_sensitive:  # JSON 인코딩: 값 속 따옴표·지시문이 프롬프트 구조를 깨지 못하게 한다
+                if (
+                    with_values and c.value_samples and not c.is_sensitive
+                ):  # JSON 인코딩: 값 속 따옴표·지시문이 프롬프트 구조를 깨지 못하게 한다
                     note = "  -- values: " + json.dumps(c.value_samples, ensure_ascii=False)
                 lines.append(f"  {c.name} {c.data_type}{note}")
     return "\n".join(lines) if lines else None
 
 
-def sensitive_columns(
-    db: Session, workspace_id: uuid.UUID, sources: list[DataSource] | None = None
-) -> frozenset[str]:
+def sensitive_columns(db: Session, workspace_id: uuid.UUID, sources: list[DataSource] | None = None) -> frozenset[str]:
     return frozenset(
         c.name.lower()
         for s in (sources if sources is not None else data_repository.list_sources(db, workspace_id))

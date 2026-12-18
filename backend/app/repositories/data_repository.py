@@ -9,9 +9,7 @@ from app.services.profiling import TableProfile
 
 
 def get_source_by_name(db: Session, workspace_id: uuid.UUID, name: str) -> DataSource | None:
-    return db.scalar(
-        select(DataSource).where(DataSource.workspace_id == workspace_id, DataSource.name == name)
-    )
+    return db.scalar(select(DataSource).where(DataSource.workspace_id == workspace_id, DataSource.name == name))
 
 
 def get_source(db: Session, workspace_id: uuid.UUID, source_id: uuid.UUID) -> DataSource | None:
@@ -49,9 +47,7 @@ def create_source(
     display_names = display_names or {}
     source = DataSource(workspace_id=workspace_id, name=name, kind=kind, schema_name=schema_name)
     for tp in profiles:
-        table = SourceTable(
-            name=display_names.get(tp.name, tp.name), physical_name=tp.name, row_count=tp.row_count
-        )
+        table = SourceTable(name=display_names.get(tp.name, tp.name), physical_name=tp.name, row_count=tp.row_count)
         table.columns = [
             SourceColumn(
                 name=c.name,
@@ -103,9 +99,7 @@ def list_sources(db: Session, workspace_id: uuid.UUID) -> list[DataSource]:
     )
 
 
-def get_table(
-    db: Session, workspace_id: uuid.UUID, table_id: uuid.UUID
-) -> tuple[SourceTable, DataSource] | None:
+def get_table(db: Session, workspace_id: uuid.UUID, table_id: uuid.UUID) -> tuple[SourceTable, DataSource] | None:
     """workspace_id 로 반드시 필터링합니다 (다른 Workspace의 table_id 접근 차단)."""
     row = db.execute(
         select(SourceTable, DataSource)

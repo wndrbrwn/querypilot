@@ -183,11 +183,13 @@ def test_report_masks_sensitive_columns(client, ws):
 
 
 def test_report_injection_is_escaped(client, ws, analytics_engine):
-    evil = '<script>alert(1)</script>|x|\n# 가짜 제목 [링크](http://evil)'
+    evil = "<script>alert(1)</script>|x|\n# 가짜 제목 [링크](http://evil)"
     s = schema_name_for(uuid.UUID(ws))
     with analytics_engine.begin() as conn:
         conn.execute(text(f'UPDATE "{s}"."regions" SET name = :n WHERE id = 1'), {"n": evil})
-    rid = make_run(client, ws, "SELECT name FROM regions ORDER BY id", question="<img src=x onerror=alert(1)>", insight="<b>hi</b>")
+    rid = make_run(
+        client, ws, "SELECT name FROM regions ORDER BY id", question="<img src=x onerror=alert(1)>", insight="<b>hi</b>"
+    )
     rep = client.post(R(ws), json={"title": "<script>t</script>", "analysis_ids": [rid]}).json()["id"]
     html = client.get(R(ws, f"/{rep}/export?format=html")).text
     assert "<script" not in html and "<img" not in html and "<b>" not in html
@@ -219,7 +221,10 @@ def test_report_validation_and_isolation(client, ws):
     assert client.post(R(ws), json={"title": "t", "analysis_ids": []}).status_code == 422
     assert client.post(R(ws), json={"title": "t", "analysis_ids": [rid] * 1 + [str(uuid.uuid4())]}).status_code == 404
     assert client.post(R(ws), json={"title": "", "analysis_ids": [rid]}).status_code == 422
-    assert client.post(R(ws), json={"title": "t", "analysis_ids": [str(uuid.uuid4()) for _ in range(21)]}).status_code == 422
+    assert (
+        client.post(R(ws), json={"title": "t", "analysis_ids": [str(uuid.uuid4()) for _ in range(21)]}).status_code
+        == 422
+    )
     w2 = client.post("/api/v1/workspaces", json={"name": "W2"}).json()["id"]
     assert client.post(R(w2), json={"title": "t", "analysis_ids": [rid]}).status_code == 404
     good = client.post(R(ws), json={"title": "t", "analysis_ids": [rid]}).json()["id"]

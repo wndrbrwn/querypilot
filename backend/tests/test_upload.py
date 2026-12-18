@@ -124,9 +124,7 @@ def test_value_based_sensitive_detection(client, ws):
 
 
 def test_xlsx_multiple_sheets(client, ws):
-    data = xlsx_bytes(
-        {"Orders": [["id", "total"], [1, 10.5], [2, 20]], "Notes": [["memo"], ["hello"]]}
-    )
+    data = xlsx_bytes({"Orders": [["id", "total"], [1, 10.5], [2, 20]], "Notes": [["memo"], ["hello"]]})
     r = upload(client, ws, "book.xlsx", data)
     assert r.status_code == 201
     tables = {t["name"]: t for t in r.json()["tables"]}
@@ -266,11 +264,7 @@ def test_viewer_cannot_upload_or_delete(client_factory, db_session):
     b_user = signup(b, "b@example.com")
     ws_id = make_ws(a)
     source_id = upload(a, ws_id, "a.csv", b"a\n1\n").json()["id"]
-    db_session.add(
-        WorkspaceMember(
-            workspace_id=uuid.UUID(ws_id), user_id=uuid.UUID(b_user["id"]), role=ROLE_VIEWER
-        )
-    )
+    db_session.add(WorkspaceMember(workspace_id=uuid.UUID(ws_id), user_id=uuid.UUID(b_user["id"]), role=ROLE_VIEWER))
     db_session.commit()
     assert upload(b, ws_id, "b.csv", b"a\n1\n").status_code == 403
     assert b.delete(f"/api/v1/workspaces/{ws_id}/data-sources/{source_id}").status_code == 403

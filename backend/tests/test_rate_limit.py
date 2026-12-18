@@ -41,7 +41,9 @@ def test_login_limited_even_with_valid_credentials(client, client_factory, limit
     signup(client)
     limits(rl_login_per_min=2)
     c = client_factory()
-    codes = [c.post("/api/v1/auth/login", json={"email": "a@example.com", "password": PW}).status_code for _ in range(3)]
+    codes = [
+        c.post("/api/v1/auth/login", json={"email": "a@example.com", "password": PW}).status_code for _ in range(3)
+    ]
     assert codes == [200, 200, 429]
 
 
@@ -71,16 +73,23 @@ def test_query_limited_per_user_and_isolated(client, client_factory, limits):
 def test_unauthenticated_gets_401_not_429(client, limits):
     limits(rl_query_per_min=1)
     for _ in range(3):
-        assert client.post("/api/v1/workspaces/00000000-0000-0000-0000-000000000000/query", json={"question": "q"}).status_code == 401
+        assert (
+            client.post(
+                "/api/v1/workspaces/00000000-0000-0000-0000-000000000000/query", json={"question": "q"}
+            ).status_code
+            == 401
+        )
 
 
 def test_upload_limited_per_user(client, limits):
     signup(client)
     ws = client.post("/api/v1/workspaces", json={"name": "W"}).json()["id"]
     limits(rl_upload_per_min=1)
-    up = lambda: client.post(  # noqa: E731
-        f"/api/v1/workspaces/{ws}/data-sources/upload?filename=a.csv", content=b"a,b\n1,2\n"
-    ).status_code
+
+    def up() -> int:
+        url = f"/api/v1/workspaces/{ws}/data-sources/upload?filename=a.csv"
+        return client.post(url, content=b"a,b\n1,2\n").status_code
+
     assert up() == 201
     assert up() == 429
 
