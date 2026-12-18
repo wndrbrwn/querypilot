@@ -26,9 +26,7 @@ def list_for_user(db: Session, user_id: uuid.UUID) -> list[tuple[Workspace, str]
     return [(ws, role) for ws, role in rows]
 
 
-def get_for_member(
-    db: Session, workspace_id: uuid.UUID, user_id: uuid.UUID
-) -> tuple[Workspace, str] | None:
+def get_for_member(db: Session, workspace_id: uuid.UUID, user_id: uuid.UUID) -> tuple[Workspace, str] | None:
     row = db.execute(
         select(Workspace, WorkspaceMember.role)
         .join(WorkspaceMember, WorkspaceMember.workspace_id == Workspace.id)

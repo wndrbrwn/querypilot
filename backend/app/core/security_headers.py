@@ -51,7 +51,11 @@ class SecurityHeadersMiddleware:
                 # 단 CSP 는 라우트 값을 유지한다: 보고서 HTML 내보내기처럼 더 엄격한 정책(default-src 'none')을 쓰는 응답이 있다.
                 original = message.get("headers", [])
                 route_csp = any(k.lower() == b"content-security-policy" for k, _ in original)
-                kept = [(k, v) for k, v in original if k.lower() not in self.names or (route_csp and k.lower() == b"content-security-policy")]
+                kept = [
+                    (k, v)
+                    for k, v in original
+                    if k.lower() not in self.names or (route_csp and k.lower() == b"content-security-policy")
+                ]
                 add = [(k, v) for k, v in self.headers if not (route_csp and k == b"content-security-policy")]
                 message["headers"] = kept + add
             await send(message)

@@ -41,4 +41,3 @@ def test_success_parses_usage():
     }  # fmt: skip
     r = _provider(200, body).complete_json(MSG)
     assert (r.text, r.input_tokens, r.output_tokens) == ("{}", 3, 1)
-

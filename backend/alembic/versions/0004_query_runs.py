@@ -4,6 +4,7 @@ Revision ID: 0004
 Revises: 0003
 Create Date: 2026-12-17
 """
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -28,9 +29,7 @@ def upgrade() -> None:
         sa.Column("row_count", sa.Integer(), nullable=True),
         sa.Column("truncated", sa.Boolean(), server_default=sa.false(), nullable=False),
         sa.Column("duration_ms", sa.Integer(), nullable=False),
-        sa.Column(
-            "created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False
-        ),
+        sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
         sa.CheckConstraint(
             "status IN ('success', 'rejected', 'error', 'timeout')",
             name=op.f("ck_query_runs_status_valid"),
@@ -49,9 +48,7 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_query_runs")),
     )
-    op.create_index(
-        "ix_query_runs_workspace_id_created_at", "query_runs", ["workspace_id", "created_at"]
-    )
+    op.create_index("ix_query_runs_workspace_id_created_at", "query_runs", ["workspace_id", "created_at"])
 
 
 def downgrade() -> None:

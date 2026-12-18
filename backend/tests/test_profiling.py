@@ -5,9 +5,7 @@ from app.services import sample_data
 from app.services.profiling import is_sensitive_column, logical_type
 
 
-@pytest.mark.parametrize(
-    "name", ["email", "user_email", "phone_number", "tel_no", "card_no", "birth_date", "Address"]
-)
+@pytest.mark.parametrize("name", ["email", "user_email", "phone_number", "tel_no", "card_no", "birth_date", "Address"])
 def test_sensitive_columns_detected(name):
     assert is_sensitive_column(name)
 

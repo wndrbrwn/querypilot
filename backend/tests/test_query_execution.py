@@ -62,9 +62,7 @@ def test_reader_alone_cannot_read_workspace_tables(setup, reader_engine):
 def test_workspace_role_can_select_own_tables(setup, reader_engine):
     _, ws_id = setup
     s = schema_of(ws_id)
-    result = sql_executor.execute(
-        reader_engine, raw(f'SELECT count(*) FROM "{s}"."orders"'), 10, 5000, schema=s
-    )
+    result = sql_executor.execute(reader_engine, raw(f'SELECT count(*) FROM "{s}"."orders"'), 10, 5000, schema=s)
     assert result.rows == [[1500]]
 
 
@@ -108,16 +106,13 @@ def test_reader_sees_tables_created_after_role(setup, analytics_engine, reader_e
     with analytics_engine.begin() as conn:
         conn.execute(text(f'CREATE TABLE "{s}"."late" (a integer)'))
         conn.execute(text(f'INSERT INTO "{s}"."late" VALUES (1)'))
-    assert sql_executor.execute(
-        reader_engine, raw(f'SELECT a FROM "{s}"."late"'), 10, 5000, schema=s
-    ).rows == [[1]]
+    assert sql_executor.execute(reader_engine, raw(f'SELECT a FROM "{s}"."late"'), 10, 5000, schema=s).rows == [[1]]
 
 
 @pytest.mark.parametrize(
     "template",
     [
-        'INSERT INTO "{s}"."orders" (id, customer_id, order_date, status) '
-        "VALUES (999999, 1, now(), 'x')",
+        'INSERT INTO "{s}"."orders" (id, customer_id, order_date, status) VALUES (999999, 1, now(), \'x\')',
         'UPDATE "{s}"."orders" SET status = \'hacked\'',
         'DELETE FROM "{s}"."orders"',
         'TRUNCATE "{s}"."orders"',
@@ -309,9 +304,7 @@ def test_viewer_can_run_queries(setup, client_factory, db_session, reader_engine
     viewer = db_session.scalar(select(User).where(User.email == "v@example.com"))
     db_session.add(WorkspaceMember(workspace_id=ws_id, user_id=viewer.id, role=ROLE_VIEWER))
     db_session.commit()
-    out = query_service.run_sql(
-        db_session, reader_engine, viewer, ws_id, "SELECT COUNT(*) FROM regions"
-    )
+    out = query_service.run_sql(db_session, reader_engine, viewer, ws_id, "SELECT COUNT(*) FROM regions")
     assert out.rows[0][0] > 0
 
 
@@ -323,9 +316,7 @@ def test_cannot_query_another_workspaces_data(setup, client_factory, db_session,
 
     # 다른 Workspace schema 를 직접 지정
     with pytest.raises(AppError) as info:
-        query_service.run_sql(
-            db_session, reader_engine, user_a, ws_a, f'SELECT * FROM "{schema_of(ws_b)}"."orders"'
-        )
+        query_service.run_sql(db_session, reader_engine, user_a, ws_a, f'SELECT * FROM "{schema_of(ws_b)}"."orders"')
     assert info.value.code == "TABLE_NOT_ALLOWED"
 
     # 앱 DB 테이블 이름도 분석 DB 허용 목록에 없으므로 거부된다

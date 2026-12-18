@@ -38,9 +38,7 @@ def _already_loaded() -> AppError:
     return AppError(409, "SAMPLE_ALREADY_LOADED", "이미 샘플 데이터가 등록되어 있습니다.")
 
 
-def load_sample(
-    db: Session, analytics: Engine, user: User, workspace_id: uuid.UUID
-) -> DataSource:
+def load_sample(db: Session, analytics: Engine, user: User, workspace_id: uuid.UUID) -> DataSource:
     ws, role = workspace_service.get_workspace(db, user, workspace_id)
     require_writer(role)
     if data_repository.get_source_by_name(db, ws.id, SAMPLE_SOURCE_NAME) is not None:
@@ -58,9 +56,7 @@ def load_sample(
         raise
 
     try:
-        source = data_repository.create_source(
-            db, ws.id, SAMPLE_SOURCE_NAME, KIND_SAMPLE, schema, profiles
-        )
+        source = data_repository.create_source(db, ws.id, SAMPLE_SOURCE_NAME, KIND_SAMPLE, schema, profiles)
         db.commit()
     except IntegrityError:  # 다른 요청이 먼저 등록함: 그쪽 테이블은 건드리지 않는다
         db.rollback()

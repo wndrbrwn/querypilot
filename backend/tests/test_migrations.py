@@ -17,8 +17,5 @@ def test_email_must_be_lowercase(engine):
     with pytest.raises(IntegrityError):
         with engine.begin() as conn:
             conn.execute(
-                text(
-                    "INSERT INTO users (id, email, password_hash) "
-                    "VALUES (gen_random_uuid(), 'A@B.COM', 'x')"
-                )
+                text("INSERT INTO users (id, email, password_hash) VALUES (gen_random_uuid(), 'A@B.COM', 'x')")
             )

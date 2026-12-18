@@ -17,9 +17,7 @@ class OriginCheckMiddleware(BaseHTTPMiddleware):
         super().__init__(app)
         self.allowed = set(allowed_origins)
 
-    async def dispatch(
-        self, request: Request, call_next: Callable[[Request], Awaitable[Response]]
-    ) -> Response:
+    async def dispatch(self, request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         if request.method not in SAFE_METHODS:
             origin = request.headers.get("origin")
             if origin is not None and origin not in self.allowed:

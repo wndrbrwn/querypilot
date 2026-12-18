@@ -74,5 +74,3 @@ def limit_by_user(name: str) -> Callable[..., None]:
             check(name, str(user.id), _limit_for(s, name))
 
     return dep
-
-

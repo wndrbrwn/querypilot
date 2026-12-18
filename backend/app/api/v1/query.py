@@ -15,9 +15,7 @@ from app.services import analysis_service, text_to_sql_service
 router = APIRouter(prefix="/workspaces/{workspace_id}", tags=["query"])
 
 
-@router.post(
-    "/query", response_model=AskResponse, dependencies=[Depends(limit_by_user("query"))]
-)
+@router.post("/query", response_model=AskResponse, dependencies=[Depends(limit_by_user("query"))])
 def ask(
     workspace_id: uuid.UUID,
     body: AskRequest,
@@ -28,9 +26,7 @@ def ask(
 ):
     if len(body.question) > settings.question_max_chars:
         raise AppError(422, "QUESTION_TOO_LONG", "질문이 너무 깁니다.")
-    a = text_to_sql_service.answer_question(
-        db, get_reader_engine(), provider, user, workspace_id, body.question
-    )
+    a = text_to_sql_service.answer_question(db, get_reader_engine(), provider, user, workspace_id, body.question)
     o = a.outcome
     return AskResponse(
         question=a.question,

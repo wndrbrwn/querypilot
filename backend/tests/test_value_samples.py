@@ -20,9 +20,7 @@ def system_prompt(provider) -> str:
 
 
 def col(db, table, name) -> SourceColumn:
-    return db.scalar(
-        select(SourceColumn).join(SourceTable).where(SourceTable.name == table, SourceColumn.name == name)
-    )
+    return db.scalar(select(SourceColumn).join(SourceTable).where(SourceTable.name == table, SourceColumn.name == name))
 
 
 def test_sample_data_gets_low_cardinality_values_only(client, ws, use_provider, db_session):

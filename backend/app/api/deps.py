@@ -22,9 +22,7 @@ def _not_authenticated() -> AppError:
     return AppError(401, "NOT_AUTHENTICATED", "로그인이 필요합니다.")
 
 
-def get_current_session(
-    request: Request, db: DbSession, settings: AppSettings
-) -> tuple[User, uuid.UUID]:
+def get_current_session(request: Request, db: DbSession, settings: AppSettings) -> tuple[User, uuid.UUID]:
     """쿠키 → 서명·만료 검증 → 서버 측 세션(폐기 여부) 확인 → 활성 사용자 확인."""
     token = request.cookies.get(settings.auth_cookie_name)
     if not token:

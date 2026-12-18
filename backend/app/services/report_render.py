@@ -73,15 +73,15 @@ _CSS = (
 def render_html(doc: ReportDoc) -> str:
     e = html.escape
     p = [
-        "<!DOCTYPE html><html lang=\"ko\"><head><meta charset=\"utf-8\">",
+        '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">',
         "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'\">",
         f"<title>{e(doc.title)}</title><style>{_CSS}</style></head><body>",
-        f"<h1>{e(doc.title)}</h1><p class=\"note\">{doc.created_at.strftime('%Y-%m-%d %H:%M')} UTC</p>",
+        f'<h1>{e(doc.title)}</h1><p class="note">{doc.created_at.strftime("%Y-%m-%d %H:%M")} UTC</p>',
     ]
     for n, s in enumerate(doc.sections, 1):
         p.append(f"<h2>{n}. {e(s.question)}</h2>")
         if s.error:
-            p.append(f"<p class=\"err\">결과를 불러오지 못했습니다 ({e(s.error)})</p>")
+            p.append(f'<p class="err">결과를 불러오지 못했습니다 ({e(s.error)})</p>')
         if s.insight:
             p.append(f"<p>{e(s.insight)}</p>")
         if s.sql:
@@ -91,6 +91,8 @@ def render_html(doc: ReportDoc) -> str:
             for r in s.rows:
                 p.append("<tr>" + "".join(f"<td>{e('NULL' if v is None else str(v))}</td>" for v in r) + "</tr>")
             note = f"{s.total_rows}행 중 상위 {len(s.rows)}행" if s.total_rows > len(s.rows) else f"{s.total_rows}행"
-            p.append(f"</tbody></table><p class=\"note\">{note}{' (조회 행 수 제한으로 일부만 포함)' if s.truncated else ''}</p>")
+            p.append(
+                f'</tbody></table><p class="note">{note}{" (조회 행 수 제한으로 일부만 포함)" if s.truncated else ""}</p>'
+            )
     p.append("</body></html>")
     return "".join(p)

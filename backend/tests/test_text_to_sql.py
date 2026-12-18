@@ -86,9 +86,7 @@ def test_ask_success_records_everything(client, ws, use_provider, db_session):
 
 
 def test_intent_clarify_stops_before_sql(client, ws, use_provider, db_session):
-    p = use_provider(
-        intent=json.dumps({"intent": "clarify", "clarification": "어느 기간인가요?"})
-    )
+    p = use_provider(intent=json.dumps({"intent": "clarify", "clarification": "어느 기간인가요?"}))
     body = ask(client, ws, "매출 알려줘").json()
     assert body["clarification"] == "어느 기간인가요?" and body["sql"] is None and body["rows"] == []
     assert p.sql_calls == []
@@ -184,7 +182,8 @@ def test_retry_with_error_feedback(client, ws, use_provider, db_session):
     assert r.status_code == 200 and r.json()["attempts"] == 2
     assert "That query failed" in p.sql_calls[1][-1].content
     assert [x.status for x in db_session.scalars(select(QueryRun).order_by(QueryRun.created_at))] == [
-        "rejected", "success",
+        "rejected",
+        "success",
     ]
     assert ("validate", "error") in steps(db_session)
 
@@ -256,7 +255,9 @@ def test_llm_timeout_is_504(client, ws, use_provider):
     assert ask(client, ws).status_code == 504
 
 
-@pytest.mark.parametrize("bad", ["not json", "[1]", json.dumps({"sql": 5}), json.dumps({"sql": "SELECT 1", "clarification": 3})])
+@pytest.mark.parametrize(
+    "bad", ["not json", "[1]", json.dumps({"sql": 5}), json.dumps({"sql": "SELECT 1", "clarification": 3})]
+)
 def test_bad_llm_output_is_502(client, ws, use_provider, bad):
     use_provider(bad)
     r = ask(client, ws)

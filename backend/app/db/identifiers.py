@@ -12,10 +12,6 @@ _IDENT_RE = re.compile(r"[^\W\d]\w*")
 
 
 def quote_ident(name: str) -> str:
-    if (
-        not _IDENT_RE.fullmatch(name)
-        or name != name.lower()
-        or len(name.encode("utf-8")) > MAX_IDENT_BYTES
-    ):
+    if not _IDENT_RE.fullmatch(name) or name != name.lower() or len(name.encode("utf-8")) > MAX_IDENT_BYTES:
         raise ValueError(f"허용되지 않는 식별자: {name!r}")
     return f'"{name}"'

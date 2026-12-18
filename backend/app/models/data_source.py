@@ -47,9 +47,7 @@ class SourceTable(Base):
     __table_args__ = (UniqueConstraint("data_source_id", "name"),)
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    data_source_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("data_sources.id", ondelete="CASCADE")
-    )
+    data_source_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("data_sources.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(100))
     physical_name: Mapped[str] = mapped_column(String(63))
     row_count: Mapped[int] = mapped_column(BigInteger)
@@ -66,9 +64,7 @@ class SourceColumn(Base):
     __table_args__ = (UniqueConstraint("source_table_id", "name"),)
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    source_table_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("source_tables.id", ondelete="CASCADE")
-    )
+    source_table_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("source_tables.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(63))
     ordinal: Mapped[int] = mapped_column(Integer)
     data_type: Mapped[str] = mapped_column(String(20))

@@ -22,9 +22,7 @@ def register(body: RegisterRequest, response: Response, db: DbSession, settings:
     return user
 
 
-@router.post(
-    "/login", response_model=UserResponse, dependencies=[Depends(limit_by_ip("login"))]
-)
+@router.post("/login", response_model=UserResponse, dependencies=[Depends(limit_by_ip("login"))])
 def login(body: LoginRequest, response: Response, db: DbSession, settings: AppSettings):
     user = auth_service.login(db, body.email, body.password, settings)
     set_auth_cookie(response, auth_service.start_session(db, user, settings), settings)

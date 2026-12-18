@@ -25,9 +25,7 @@ def get_workspace(db: Session, user: User, workspace_id: uuid.UUID) -> tuple[Wor
     return found
 
 
-def rename_workspace(
-    db: Session, user: User, workspace_id: uuid.UUID, name: str
-) -> tuple[Workspace, str]:
+def rename_workspace(db: Session, user: User, workspace_id: uuid.UUID, name: str) -> tuple[Workspace, str]:
     ws, role = get_workspace(db, user, workspace_id)
     if role != ROLE_OWNER:
         raise AppError(403, "FORBIDDEN", "이 작업을 수행할 권한이 없습니다.")

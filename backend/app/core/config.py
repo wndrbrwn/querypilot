@@ -85,9 +85,7 @@ class Settings(BaseSettings):
     def _check_reader_password(cls, v: SecretStr) -> SecretStr:
         value = v.get_secret_value()
         if len(value) < MIN_READER_PASSWORD_LENGTH or value.startswith("change-me"):
-            raise ValueError(
-                f"QUERY_READER_PASSWORD must be at least {MIN_READER_PASSWORD_LENGTH} characters"
-            )
+            raise ValueError(f"QUERY_READER_PASSWORD must be at least {MIN_READER_PASSWORD_LENGTH} characters")
         return v
 
     @field_validator("jwt_secret_key")
@@ -106,9 +104,7 @@ class Settings(BaseSettings):
     def cookie_secure(self) -> bool:
         return self.app_env == "production"
 
-    def _database_url(
-        self, database: str, username: str | None = None, password: str | None = None
-    ) -> URL:
+    def _database_url(self, database: str, username: str | None = None, password: str | None = None) -> URL:
         # URL.create 는 특수문자가 있는 비밀번호도 안전하게 처리합니다.
         return URL.create(
             drivername="postgresql+psycopg",

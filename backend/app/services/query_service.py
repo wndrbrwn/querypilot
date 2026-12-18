@@ -85,9 +85,7 @@ def _record(
     return run
 
 
-def validate_step(
-    db: Session, ws_id: uuid.UUID, user: User, sql: str, question: str | None = None
-) -> ValidatedSql:
+def validate_step(db: Session, ws_id: uuid.UUID, user: User, sql: str, question: str | None = None) -> ValidatedSql:
     """검증만 수행. 거부되면 query_runs 에 기록하고 AppError(422)."""
     started = time.perf_counter()
     try:
@@ -115,8 +113,12 @@ def execute_step(
     common = dict(workspace_id=ws_id, user_id=user.id, question=question, submitted_sql=sql)
     try:
         result = sql_executor.execute(
-            reader, validated, settings.query_max_rows, settings.query_timeout_ms,
-            schema=schema_name_for(ws_id), max_bytes=settings.query_max_result_bytes,
+            reader,
+            validated,
+            settings.query_max_rows,
+            settings.query_timeout_ms,
+            schema=schema_name_for(ws_id),
+            max_bytes=settings.query_max_result_bytes,
         )
     except sql_executor.SqlExecutionError as e:
         _record(

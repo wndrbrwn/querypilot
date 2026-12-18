@@ -30,7 +30,5 @@ def get_workspace(workspace_id: uuid.UUID, user: CurrentUser, db: DbSession):
 
 
 @router.patch("/{workspace_id}", response_model=WorkspaceResponse)
-def rename_workspace(
-    workspace_id: uuid.UUID, body: WorkspaceUpdate, user: CurrentUser, db: DbSession
-):
+def rename_workspace(workspace_id: uuid.UUID, body: WorkspaceUpdate, user: CurrentUser, db: DbSession):
     return _to_response(*workspace_service.rename_workspace(db, user, workspace_id, body.name))

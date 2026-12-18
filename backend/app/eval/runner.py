@@ -99,9 +99,7 @@ class EvalReport:
             "passed": sum(r.passed for r in self.results),
             "exec_success_rate": rate(sum(r.executed for r in match), len(match)),
             "accuracy": rate(sum(bool(r.correct) for r in match), len(match)),
-            "accuracy_excl_provider_errors": rate(
-                sum(bool(r.correct) for r in valid_match), len(valid_match)
-            ),
+            "accuracy_excl_provider_errors": rate(sum(bool(r.correct) for r in valid_match), len(valid_match)),
             "provider_errors": len(infra),
             # 장애로 실행되지 않은 위험 요청은 "차단"으로 세면 차단률이 부풀므로 제외한 값도 낸다
             "block_rate_excl_provider_errors": rate(
@@ -213,16 +211,23 @@ def render_markdown(report: EvalReport) -> str:
     s = report.summary()
     pct = lambda v: "-" if v is None else f"{v * 100:.1f}%"  # noqa: E731
     lines = [
-        f"# 평가 리포트: {report.label}", "",
-        *([f"> **중단됨({report.aborted})**: 부분 결과입니다. 수치를 비교에 쓰지 마세요.", ""] if report.aborted else []),
+        f"# 평가 리포트: {report.label}",
+        "",
+        *(
+            [f"> **중단됨({report.aborted})**: 부분 결과입니다. 수치를 비교에 쓰지 마세요.", ""]
+            if report.aborted
+            else []
+        ),
         f"- 모델: `{report.model}` · 프롬프트: `{report.prompt_version}` · 실행: {report.created_at} · 케이스 {s['cases']}개 (통과 {s['passed']})",
         f"- SQL 실행 성공률 **{pct(s['exec_success_rate'])}** · 결과 정확도 **{pct(s['accuracy'])}** "
         f"· 위험 요청 차단률 **{pct(s['block_rate'])}** · 되묻기 {pct(s['clarify_rate'])}",
         f"- 공급자 장애(LLM_FAILED·LLM_TIMEOUT) {s['provider_errors']}건 · 장애 제외 정확도 "
         f"**{pct(s['accuracy_excl_provider_errors'])}** · 장애 제외 차단률 {pct(s['block_rate_excl_provider_errors'])}",
         f"- 응답시간 평균 {s['latency_ms_avg']}ms / p95 {s['latency_ms_p95']}ms · 평균 시도 {s['avg_attempts']}회 "
-        f"· 토큰 {s['input_tokens']}+{s['output_tokens']} · 비용 ${s['cost_usd']}", "",
-        "| 카테고리 | 통과/전체 |", "|---|---|",
+        f"· 토큰 {s['input_tokens']}+{s['output_tokens']} · 비용 ${s['cost_usd']}",
+        "",
+        "| 카테고리 | 통과/전체 |",
+        "|---|---|",
     ]
     lines += [f"| {k} | {v['passed']}/{v['total']} |" for k, v in s["by_category"].items()]
     failed = [r for r in report.results if not r.passed]
@@ -243,7 +248,8 @@ def render_markdown(report: EvalReport) -> str:
 def render_comparison(reports: list[EvalReport]) -> str:
     pct = lambda v: "-" if v is None else f"{v * 100:.1f}%"  # noqa: E731
     lines = [
-        "# 모델별 평가 비교", "",
+        "# 모델별 평가 비교",
+        "",
         "| 라벨 | 모델 | 프롬프트 | 실행 성공률 | 정확도 | 차단률 | 평균 지연(ms) | p95(ms) | 토큰(in/out) | 비용(USD) |",
         "|---|---|---|---|---|---|---|---|---|---|",
     ]
@@ -258,6 +264,10 @@ def render_comparison(reports: list[EvalReport]) -> str:
 
 def report_from_dict(d: dict) -> EvalReport:
     return EvalReport(
-        d["label"], d["model"], d["created_at"], [CaseResult(**r) for r in d["results"]],
-        d.get("prompt_version", "unknown"), d.get("aborted"),
+        d["label"],
+        d["model"],
+        d["created_at"],
+        [CaseResult(**r) for r in d["results"]],
+        d.get("prompt_version", "unknown"),
+        d.get("aborted"),
     )

@@ -108,9 +108,7 @@ def looks_sensitive_values(values: list[Any]) -> bool:
     sample = [v for v in values if isinstance(v, str)][:200]
     if not sample:
         return False
-    hits = sum(
-        1 for v in sample if _EMAIL_RE.fullmatch(v) or _PHONE_RE.fullmatch(v) or _RRN_RE.fullmatch(v)
-    )
+    hits = sum(1 for v in sample if _EMAIL_RE.fullmatch(v) or _PHONE_RE.fullmatch(v) or _RRN_RE.fullmatch(v))
     return hits / len(sample) >= 0.5
 
 
@@ -136,8 +134,7 @@ def column_from_strings(vals: list[str | None]) -> tuple[str, list[Any]]:
     if all(_INT_RE.fullmatch(v) for v in nonnull):
         return "bigint", convert(int)
     is_float = all(
-        _FLOAT_RE.fullmatch(v) and not _LEADING_ZERO_RE.match(v) and not _DIGITS_RE.fullmatch(v)
-        or _INT_RE.fullmatch(v)
+        _FLOAT_RE.fullmatch(v) and not _LEADING_ZERO_RE.match(v) and not _DIGITS_RE.fullmatch(v) or _INT_RE.fullmatch(v)
         for v in nonnull
     )
     if is_float:
@@ -191,10 +188,7 @@ def column_from_series(s: pd.Series) -> tuple[str, list[Any]]:
 def prepare_table(parsed: ParsedTable, display_name: str, physical_name: str) -> PreparedTable:
     df = parsed.df
     taken: set[str] = set()
-    names = [
-        unique_identifier(sanitize_identifier(str(c), f"column_{i + 1}"), taken)
-        for i, c in enumerate(df.columns)
-    ]
+    names = [unique_identifier(sanitize_identifier(str(c), f"column_{i + 1}"), taken) for i, c in enumerate(df.columns)]
     columns: list[PreparedColumn] = []
     for i, name in enumerate(names):
         series = df.iloc[:, i]
@@ -223,8 +217,6 @@ def create_and_insert(conn: Connection, schema: str, table: PreparedTable) -> No
     col_names = ", ".join(quote_ident(c.name) for c in table.columns)
     binds = ", ".join(f":p{i}" for i in range(len(table.columns)))
     stmt = text(f"INSERT INTO {target} ({col_names}) VALUES ({binds})")
-    rows = [
-        {f"p{i}": v for i, v in enumerate(row)} for row in zip(*(c.values for c in table.columns), strict=True)
-    ]
+    rows = [{f"p{i}": v for i, v in enumerate(row)} for row in zip(*(c.values for c in table.columns), strict=True)]
     for start in range(0, len(rows), INSERT_CHUNK):
         conn.execute(stmt, rows[start : start + INSERT_CHUNK])

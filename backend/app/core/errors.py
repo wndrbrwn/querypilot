@@ -5,9 +5,7 @@ from fastapi.responses import JSONResponse
 class AppError(Exception):
     """API 오류. 응답 형식: {"error": {"code": ..., "message": ...}}"""
 
-    def __init__(
-        self, status_code: int, code: str, message: str, headers: dict[str, str] | None = None
-    ) -> None:
+    def __init__(self, status_code: int, code: str, message: str, headers: dict[str, str] | None = None) -> None:
         super().__init__(message)
         self.headers = headers
         self.status_code = status_code

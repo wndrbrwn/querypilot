@@ -63,9 +63,7 @@ def get_analysis(db: Session, user: User, workspace_id: uuid.UUID, run_id: uuid.
     return run
 
 
-def set_favorite(
-    db: Session, user: User, workspace_id: uuid.UUID, run_id: uuid.UUID, value: bool
-) -> AgentRun:
+def set_favorite(db: Session, user: User, workspace_id: uuid.UUID, run_id: uuid.UUID, value: bool) -> AgentRun:
     _, role = workspace_service.get_workspace(db, user, workspace_id)
     require_writer(role)
     run = get_analysis(db, user, workspace_id, run_id)

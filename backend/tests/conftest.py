@@ -49,9 +49,7 @@ def _ensure_safe_test_dbs() -> tuple[str, str]:
 @pytest.fixture(scope="session", autouse=True)
 def _prepare_database():
     names = _ensure_safe_test_dbs()
-    admin = create_engine(
-        get_settings().app_database_url.set(database="postgres"), isolation_level="AUTOCOMMIT"
-    )
+    admin = create_engine(get_settings().app_database_url.set(database="postgres"), isolation_level="AUTOCOMMIT")
     with admin.connect() as conn:
         for name in names:
             exists = conn.scalar(text("SELECT 1 FROM pg_database WHERE datname = :n"), {"n": name})

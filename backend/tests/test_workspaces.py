@@ -57,11 +57,7 @@ def test_viewer_cannot_rename(client_factory, db_session):
     signup(a, "a@example.com")
     b_user = signup(b, "b@example.com")
     ws_id = a.post("/api/v1/workspaces", json={"name": "Shared"}).json()["id"]
-    db_session.add(
-        WorkspaceMember(
-            workspace_id=uuid.UUID(ws_id), user_id=uuid.UUID(b_user["id"]), role=ROLE_VIEWER
-        )
-    )
+    db_session.add(WorkspaceMember(workspace_id=uuid.UUID(ws_id), user_id=uuid.UUID(b_user["id"]), role=ROLE_VIEWER))
     db_session.commit()
     assert b.get(f"/api/v1/workspaces/{ws_id}").json()["role"] == "viewer"
     r = b.patch(f"/api/v1/workspaces/{ws_id}", json={"name": "x"})
