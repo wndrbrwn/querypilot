@@ -171,3 +171,25 @@ def test_provider_error_is_retried_after_backoff(eval_ctx):
         provider_retries=2, backoff_s=5, sleep=waits.append,
     )  # fmt: skip
     assert waits == [5] and rep.results[0].passed
+
+
+def test_quota_exceeded_aborts_eval_without_retry(eval_ctx):
+    from app.llm.base import LLMError
+
+    class NoCredit:
+        calls = 0
+
+        def complete_json(self, messages):
+            NoCredit.calls += 1
+            raise LLMError("LLM_QUOTA_EXCEEDED", "x")
+
+    waits: list[float] = []
+    db, reader, user, ws_id = eval_ctx
+    rep = runner.run_eval(
+        db, reader, NoCredit(), user, ws_id, CASES[:5], "t", "m", "now",
+        repeat=3, provider_retries=3, backoff_s=5, sleep=waits.append,
+    )  # fmt: skip
+    assert rep.aborted == "LLM_QUOTA_EXCEEDED" and len(rep.results) == 1
+    assert waits == [] and NoCredit.calls == 1
+    assert "중단됨" in runner.render_markdown(rep)
+    assert runner.report_from_dict(rep.to_dict()).aborted == "LLM_QUOTA_EXCEEDED"

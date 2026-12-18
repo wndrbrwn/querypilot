@@ -64,7 +64,8 @@ def call_json(
             db, **common, model=get_settings().llm_model, status=STATUS_ERROR,
             error_code=e.code, usage=(0, 0, 0),
         )  # fmt: skip
-        raise AppError(504 if e.code == "LLM_TIMEOUT" else 502, e.code, e.message) from None
+        status = {"LLM_TIMEOUT": 504, "LLM_QUOTA_EXCEEDED": 503}.get(e.code, 502)
+        raise AppError(status, e.code, e.message) from None
     _record_call(
         db, **common, model=result.model, status=STATUS_SUCCESS, error_code=None,
         usage=(result.input_tokens, result.output_tokens, result.latency_ms),
