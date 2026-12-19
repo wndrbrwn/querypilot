@@ -527,7 +527,7 @@ querypilot/
 5. ~~GitHub 커밋 이메일 공개 문제~~: 해결됨(2026-12-17). 이 저장소의 `user.email` 이 noreply 주소로 설정돼 있고 푸시가 통과한다. 새 컴퓨터에서는 클론 후 `git config user.email <숫자>+wndrbrwn@users.noreply.github.com` 을 다시 설정한다. 또 Windows 에서 `SSL certificate problem` 이 나면 `git config --global http.sslBackend schannel`.
 6. ~~분석 DB 계정~~: 배치 F 에서 `query_reader` 롤로 해결(AI SQL 전용 엔진). 적재·삭제·미리보기는 여전히 소유자 엔진. 남은 한계(Workspace 격리가 검증기 의존, 민감 컬럼 미차단)는 ADR 0005.
 7. ~~서버 측 세션 무효화, Redis 레이트리밋~~: 배치 M 에서 구현(ADR 0010). 운영 설정(`/docs` 비활성화, 신뢰 프록시 IP, 보안 헤더)은 배치 R·S 에서 완료(ADR 0014/0015). AWS 에서는 `FORWARDED_ALLOW_IPS` 를 ALB 서브넷 CIDR 로 설정해야 한다.
-8. **LLM 실제 호출 테스트의 비용 처리**: 테스트는 기본적으로 Fake/mock Provider를 쓰고, 실제 OpenAI 호출은 별도 수동 스모크로만 한다는 방침을 제안한다. 사용자 확인 필요.
+8. ~~LLM 실제 호출 테스트의 비용 처리~~: 해결됨(2026-12-19 승인, ADR 0021). 자동 테스트·CI 는 Fake/스텁만, 실모델은 수동 평가 CLI 로만(실행 전 비용 승인), 정기 실모델 CI job 없음.
 9. ~~민감 컬럼 값을 LLM에 보낼지~~: 해결됨(2026-12-17 승인, ADR 0013). 민감 컬럼은 이름·타입만, 비민감 저카디널리티 텍스트 컬럼은 값 최대 20개.
 10. **외부 PostgreSQL 연결**의 SSRF 방어 설계 (MVP 이후).
 11. ~~Langfuse 도입 여부~~: **도입 안 함**(2026-12-18 사용자 결정, ADR 0020). 자체 `llm_calls`·`agent_runs`·`agent_steps` 로 추적.
@@ -655,7 +655,7 @@ querypilot/
 
 ### 4-4. 문서 규칙
 
-- **ADR**: `docs/adr/NNNN-kebab-title.md`, 번호 순차 증가(현재 0001~0020 → 다음은 **0021**). 구성은 `결정` / `한계`(필요 시 `결과`). 보안·아키텍처에 영향을 주는 결정은 구현과 **같은 커밋**에 ADR을 남긴다.
+- **ADR**: `docs/adr/NNNN-kebab-title.md`, 번호 순차 증가(현재 0001~0021 → 다음은 **0022**). 구성은 `결정` / `한계`(필요 시 `결과`). 보안·아키텍처에 영향을 주는 결정은 구현과 **같은 커밋**에 ADR을 남긴다.
 - **API 변경**은 같은 커밋에서 `docs/api.md`(메서드, 경로, 설명, 성공 코드, 주요 오류 코드)를 갱신한다.
 - 구조 변경은 `docs/architecture.md`, 보안 정책 변경은 `docs/security.md`에 반영한다.
 - 한계/미완료는 숨기지 않고 ADR의 `한계`나 보고의 "남은 문제"에 적는다.
