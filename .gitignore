@@ -45,5 +45,5 @@ tfplan
 crash.log
 infra/terraform/terraform.tfvars
 
-# 시연 영상 산출물 (저장소 대신 YouTube 등에 올린다)
+# 시연 영상 산출물 (README 용 최종본만 docs/images/demo.webm 으로 복사한다)
 /demo/

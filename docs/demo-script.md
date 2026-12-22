@@ -27,4 +27,4 @@
 - 질문 응답은 3~6초 걸린다. 편집에서 대기 구간을 자르거나 1.5배속.
 - 7·8번은 대부분 의도 단계에서 거절된다. 검증기가 막는 장면을 보여 주려면 `docs/interview.md` 의 "차단률 착시" 를 말하고, `qp exec backend pytest tests/test_sql_validator.py -q` 실행 화면을 붙인다.
 - 숫자(테스트 수·정확도)는 녹화 직전 `docs/interview.md` "숫자로 말하기"와 맞춘다.
-- 영상은 YouTube 미등록(unlisted)으로 올리고 README 상단에 링크.
+- 자동 촬영본은 `docs/images/demo.webm` 에 있고 README 상단에서 연결한다. 직접 찍은 영상은 YouTube 미등록(unlisted)으로 올려 링크를 바꾼다.

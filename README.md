@@ -3,6 +3,14 @@
 자연어로 질문하면 AI가 데이터 스키마를 이해하고 **SQL을 생성 → 검증 → 읽기 전용으로 실행**한 뒤, 표·차트·인사이트로 돌려주는 AI 데이터 분석 플랫폼입니다.
 핵심은 "AI가 만든 SQL을 신뢰하지 않는 것"입니다. 검증기·읽기 전용 DB 롤·실행 제한이 LLM과 독립된 코드로 겹겹이 막고, 평가 데이터셋으로 정확도와 차단률을 측정합니다.
 
+## 시연 영상
+
+[![시연 영상 보기: 질문, 차트, 위험 요청 거절, 대시보드](docs/images/demo-thumb.jpg)](https://github.com/wndrbrwn/querypilot/blob/main/docs/images/demo.webm)
+
+<sub>이미지를 누르면 재생됩니다(자막 있음, 소리 없음). 실제 LLM 응답(NVIDIA Nemotron 3.5 Super VL 무료 모델)으로 촬영했고, AI 대기 구간만 빨리 감았습니다.</sub>
+
+## 화면
+
 ![질문 화면: 인사이트, 실행된 SQL, 차트](docs/images/ask-1.png)
 
 <table>
@@ -12,7 +20,7 @@
   </tr>
 </table>
 
-<sub>샘플 이커머스 데이터로 캡처했습니다. 재현성을 위해 LLM 응답(SQL·인사이트 문장)은 고정 스텁이고, SQL 검증·실행·차트는 실제 동작입니다.</sub>
+<sub>위 화면 이미지 3장은 샘플 이커머스 데이터로 캡처했습니다. 재현성을 위해 LLM 응답(SQL·인사이트 문장)은 고정 스텁이고, SQL 검증·실행·차트는 실제 동작입니다.</sub>
 
 > 상태: Phase 7 진행 중 (CI·운영 이미지·보안 헤더·AWS Terraform 코드 완료, 실제 AWS 배포 전). 결정 기록은 [docs/adr](docs/adr/).
 
