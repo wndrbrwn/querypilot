@@ -7,7 +7,7 @@ const BASE_URL = `http://localhost:${PORT}`;
 
 export default defineConfig({
   testDir: "./e2e",
-  testMatch: process.env.SHOTS ? "screenshots.shots.ts" : "*.spec.ts",
+  testMatch: process.env.DEMO ? "demo.video.ts" : process.env.SHOTS ? "screenshots.shots.ts" : "*.spec.ts",
   timeout: 60_000,
   workers: 1, // 같은 백엔드·IP 레이트리밋을 공유하므로 직렬 실행
   retries: 0,

@@ -44,3 +44,6 @@ backend/eval_reports/
 tfplan
 crash.log
 infra/terraform/terraform.tfvars
+
+# 시연 영상 산출물 (저장소 대신 YouTube 등에 올린다)
+/demo/

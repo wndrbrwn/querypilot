@@ -1,0 +1,7 @@
+# 시연 영상 촬영용 오버라이드: .env 를 바꾸지 않고 모델만 교체한다. 사용법은 frontend/e2e/demo.video.ts 상단.
+services:
+  backend:
+    environment:
+      LLM_MODEL: ${DEMO_LLM_MODEL:?DEMO_LLM_MODEL 을 설정하세요}
+      LLM_TIMEOUT_S: "60"
+      ALLOWED_ORIGINS: '["http://localhost:${E2E_PORT:-5173}"]'
