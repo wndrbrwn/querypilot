@@ -5,7 +5,7 @@
 
 ## 시연 영상
 
-[![시연 영상 보기: 질문, 차트, 위험 요청 거절, 대시보드](docs/images/demo-thumb.jpg)](https://cdn.jsdelivr.net/gh/wndrbrwn/querypilot@7c785eb/docs/images/demo.webm)
+[![시연 영상 보기: 질문, 차트, 위험 요청 거절, 대시보드](docs/images/demo-thumb.jpg)](https://cdn.jsdelivr.net/gh/wndrbrwn/querypilot@f9a77bb/docs/images/demo.mp4)
 
 <sub>이미지를 누르면 재생됩니다(자막 있음, 소리 없음). 실제 LLM 응답(NVIDIA Nemotron 3.5 Super VL 무료 모델)으로 촬영했고, AI 대기 구간만 빨리 감았습니다.</sub>
 
