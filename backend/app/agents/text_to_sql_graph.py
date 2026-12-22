@@ -242,7 +242,7 @@ def build_graph():
     def visualize(_ctx: AgentContext, state: State) -> dict[str, Any]:
         o = state["outcome"]
         assert o is not None
-        spec = chart_builder.recommend(o.columns, o.rows)
+        spec = chart_builder.recommend(o.columns, o.rows, partial=o.hit_limit)
         return {"chart_spec": spec.model_dump(), "_summary": f"chart={spec.type}"}
 
     def analyze(ctx: AgentContext, state: State) -> dict[str, Any]:

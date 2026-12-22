@@ -51,7 +51,7 @@ def update_favorite(
 def result(workspace_id: uuid.UUID, run_id: uuid.UUID, user: CurrentUser, db: DbSession):
     """저장된 SQL 을 검증·읽기 전용 실행으로 다시 실행해 최신 결과를 돌려줍니다."""
     run, o = analysis_service.rerun(db, get_reader_engine(), user, workspace_id, run_id)
-    spec = chart_builder.recommend(o.columns, o.rows)
+    spec = chart_builder.recommend(o.columns, o.rows, partial=o.hit_limit)
     return ResultResponse(
         columns=o.columns, rows=analysis_service.json_safe_rows(o.rows),
         truncated=o.truncated, duration_ms=o.duration_ms, chart_spec=spec,

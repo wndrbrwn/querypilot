@@ -20,6 +20,11 @@ import type { ChartSpec } from "../../api/client";
 const COLORS = ["#6e72e4", "#4fb5a6", "#e5b45a", "#d97aa8", "#6aa7e8", "#9a8bd9", "#e08a5b", "#8fc063"];
 const AXIS = { stroke: "#7d828c", fontSize: 12 };
 
+// 축은 "1.5억"처럼 줄여 잘리지 않게, 툴팁은 자릿수 구분된 원래 값으로 표시한다
+const compact = new Intl.NumberFormat("ko-KR", { notation: "compact", maximumFractionDigits: 2 });
+const formatTick = (v: number) => compact.format(v);
+const formatValue = (v: unknown) => (typeof v === "number" ? v.toLocaleString("ko-KR") : String(v));
+
 function toData(spec: ChartSpec, columns: string[], rows: unknown[][]) {
   const idx = (name: string) => columns.indexOf(name);
   const xi = idx(spec.x ?? "");
@@ -52,6 +57,7 @@ export function ChartView({
 
   const data = toData(spec, columns, rows);
   const tooltip = {
+    formatter: formatValue,
     contentStyle: { background: "#141518", border: "1px solid #25272c", borderRadius: 6, fontSize: 12 },
     itemStyle: { color: "#eceef1" },
     labelStyle: { color: "#b4b8c0" },
@@ -75,7 +81,7 @@ export function ChartView({
           <LineChart data={data}>
             <CartesianGrid stroke="#25272c" vertical={false} />
             <XAxis dataKey={x} {...AXIS} />
-            <YAxis {...AXIS} />
+            <YAxis {...AXIS} tickFormatter={formatTick} />
             <Tooltip {...tooltip} />
             {spec.y.length > 1 && <Legend wrapperStyle={{ fontSize: 12 }} />}
             {spec.y.map((y, i) => (
@@ -86,7 +92,7 @@ export function ChartView({
           <BarChart data={data}>
             <CartesianGrid stroke="#25272c" vertical={false} />
             <XAxis dataKey={x} {...AXIS} />
-            <YAxis {...AXIS} />
+            <YAxis {...AXIS} tickFormatter={formatTick} />
             <Tooltip {...tooltip} cursor={{ fill: "#ffffff0d" }} />
             {spec.y.length > 1 && <Legend wrapperStyle={{ fontSize: 12 }} />}
             {spec.y.map((y, i) => (

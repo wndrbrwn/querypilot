@@ -183,7 +183,7 @@ export function HistoryPage() {
                 {a.insight && <p className="text-sm text-fg-muted">{a.insight}</p>}
                 {a.sql ? (
                   <>
-                    <pre className="overflow-x-auto rounded-md border border-line bg-app p-3 font-mono text-[12.5px] text-fg-muted">
+                    <pre className="whitespace-pre-wrap break-words rounded-md border border-line bg-app p-3 font-mono text-[12.5px] text-fg-muted">
                       {a.sql}
                     </pre>
                     <Detail workspaceId={workspaceId} id={a.id} />

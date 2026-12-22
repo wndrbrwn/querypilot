@@ -286,6 +286,14 @@ def test_run_sql_truncates_to_row_cap(setup, db_session, reader_engine, monkeypa
     assert runs(db_session)[0].truncated is True
 
 
+def test_hit_limit_marks_top_n_results(setup, db_session, reader_engine):
+    user, ws_id = setup
+    top = query_service.run_sql(db_session, reader_engine, user, ws_id, "SELECT name FROM regions LIMIT 3")
+    assert top.hit_limit and not top.truncated
+    full = query_service.run_sql(db_session, reader_engine, user, ws_id, "SELECT name FROM regions")
+    assert not full.hit_limit
+
+
 def test_non_member_gets_404_and_no_run_recorded(setup, client_factory, db_session, reader_engine):
     _, ws_id = setup
     other = client_factory()

@@ -43,6 +43,7 @@ class QueryOutcome:
     truncated: bool
     executed_sql: str
     duration_ms: int
+    hit_limit: bool = False  # LIMIT 만큼 꽉 찬 결과(상위 N 등): 전체가 아닐 수 있음
 
 
 def build_policy(db: Session, workspace_id: uuid.UUID) -> SchemaPolicy:
@@ -140,6 +141,7 @@ def execute_step(
         truncated=result.truncated,
         executed_sql=validated.sql,
         duration_ms=result.duration_ms,
+        hit_limit=result.truncated or len(result.rows) >= validated.limit,
     )
 
 

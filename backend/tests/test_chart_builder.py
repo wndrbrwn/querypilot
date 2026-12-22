@@ -18,6 +18,12 @@ def test_text_category_few_rows_is_pie():
     assert (s.type, s.x, s.y) == ("pie", "region", ["n"])
 
 
+def test_partial_result_uses_bar_not_pie():
+    """상위 3개만 뽑은 결과를 전체 비중처럼 보이게 하지 않는다."""
+    rows = [["경기", 3], ["제주", 2], ["서울", 1]]
+    assert recommend(["region", "n"], rows, partial=True).type == "bar"
+
+
 def test_negative_values_use_bar_not_pie():
     assert recommend(["k", "n"], [["a", -1], ["b", 2]]).type == "bar"
 

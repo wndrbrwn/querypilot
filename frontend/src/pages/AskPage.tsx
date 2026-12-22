@@ -95,7 +95,7 @@ export function AskPage() {
               <p className="mb-1 text-xs font-medium uppercase tracking-wider text-fg-subtle">
                 실행된 SQL
               </p>
-              <pre className="overflow-x-auto rounded-md border border-line bg-surface p-3 font-mono text-[12.5px] text-fg-muted">
+              <pre className="whitespace-pre-wrap break-words rounded-md border border-line bg-surface p-3 font-mono text-[12.5px] text-fg-muted">
                 {result.sql}
               </pre>
             </div>

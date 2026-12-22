@@ -23,7 +23,8 @@ def _kind(values: list[Any]) -> str:
     return "text"
 
 
-def recommend(columns: list[str], rows: list[list[Any]]) -> ChartSpec:
+def recommend(columns: list[str], rows: list[list[Any]], *, partial: bool = False) -> ChartSpec:
+    """partial: 상위 N 처럼 전체의 일부일 수 있는 결과. 원형 차트는 전체 비중으로 읽히므로 쓰지 않는다."""
     if len(columns) < 2 or len(rows) < 2:
         return TABLE
     kinds = [_kind([r[i] for r in rows]) for i in range(len(columns))]
@@ -38,7 +39,7 @@ def recommend(columns: list[str], rows: list[list[Any]]) -> ChartSpec:
         return TABLE
     if n > MAX_CATEGORIES:
         return TABLE
-    if len(ys) == 1 and n <= MAX_PIE_SLICES:
+    if not partial and len(ys) == 1 and n <= MAX_PIE_SLICES:
         y_idx = columns.index(ys[0])
         if all((r[y_idx] or 0) >= 0 for r in rows):
             return ChartSpec(type="pie", x=x, y=ys)

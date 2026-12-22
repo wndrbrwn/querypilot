@@ -67,5 +67,5 @@ def item_result(workspace_id: uuid.UUID, dashboard_id: uuid.UUID, item_id: uuid.
     o = dashboard_service.item_result(db, get_reader_engine(), user, workspace_id, dashboard_id, item_id)
     return ResultResponse(
         columns=o.columns, rows=analysis_service.json_safe_rows(o.rows), truncated=o.truncated,
-        duration_ms=o.duration_ms, chart_spec=chart_builder.recommend(o.columns, o.rows),
+        duration_ms=o.duration_ms, chart_spec=chart_builder.recommend(o.columns, o.rows, partial=o.hit_limit),
     )  # fmt: skip
