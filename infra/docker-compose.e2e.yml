@@ -11,6 +11,7 @@ services:
       LLM_BASE_URL: http://llm-stub:4010/v1
       LLM_API_KEY: e2e-stub-key
       LLM_MODEL: stub
+      ALLOWED_ORIGINS: '["http://localhost:${E2E_PORT:-5173}"]'
     depends_on:
       llm-stub:
         condition: service_started

@@ -3,6 +3,17 @@
 자연어로 질문하면 AI가 데이터 스키마를 이해하고 **SQL을 생성 → 검증 → 읽기 전용으로 실행**한 뒤, 표·차트·인사이트로 돌려주는 AI 데이터 분석 플랫폼입니다.
 핵심은 "AI가 만든 SQL을 신뢰하지 않는 것"입니다. 검증기·읽기 전용 DB 롤·실행 제한이 LLM과 독립된 코드로 겹겹이 막고, 평가 데이터셋으로 정확도와 차단률을 측정합니다.
 
+![질문 화면: 인사이트, 실행된 SQL, 차트](docs/images/ask-1.png)
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/dashboard.png" alt="대시보드: 저장한 분석을 카드로 재실행"></td>
+    <td width="50%"><img src="docs/images/data.png" alt="데이터: 테이블 목록, 컬럼 통계, 미리보기"></td>
+  </tr>
+</table>
+
+<sub>샘플 이커머스 데이터로 캡처했습니다. 재현성을 위해 LLM 응답(SQL·인사이트 문장)은 고정 스텁이고, SQL 검증·실행·차트는 실제 동작입니다.</sub>
+
 > 상태: Phase 7 진행 중 (CI·운영 이미지·보안 헤더·AWS Terraform 코드 완료, 실제 AWS 배포 전). 결정 기록은 [docs/adr](docs/adr/).
 
 ## 주요 기능
@@ -119,6 +130,7 @@ docker compose --env-file .env -f infra/docker-compose.prod.yml down
 qp exec backend pytest            # 실제 PostgreSQL·Redis 사용 (테스트 전용 DB, 이름이 _test 가 아니면 중단)
 cd frontend; npm test; npm run build
 npm run e2e:up; npm run e2e; npm run e2e:down   # Playwright (Edge 필요, LLM은 결정적 스텁)
+# 5173 포트가 사용 중이면 먼저: $env:E2E_PORT = "5183"
 ```
 
 ## 평가
@@ -146,3 +158,7 @@ docs/      architecture · security · api · adr/ · eval/
 ## 보안 주의
 
 `.env`는 커밋하지 않습니다. LLM 키·DB 비밀번호는 환경변수로만 주입합니다. 취약점 모델과 한계는 [docs/security.md](docs/security.md)와 각 ADR의 "한계" 절에 정직하게 적었습니다.
+
+## 라이선스
+
+[MIT](LICENSE)

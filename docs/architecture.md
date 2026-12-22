@@ -140,7 +140,7 @@ querypilot/
 - **워크플로(I)**: LangGraph `intent → generate → validate → execute → visualize → analyze`. validate·execute 는 LLM 없는 결정적 노드로 ADR 0005 경로를 그대로 호출한다. 검증·실행 오류 시 최대 2회 재생성, 전체 `recursion_limit=20`. 설계 문서의 Schema Retrieval·Query Planning 은 별도 노드로 두지 않고 스키마 컨텍스트 + 생성 노드에 합쳤다(스키마가 작아 검색이 불필요, 복합 분해는 미구현). (ADR 0007)
 - **분석 기록·내보내기·차트(K)**: 분석 = `agent_runs` 확장, 결과 재실행(저장은 SQL, 값이 아님), CSV/XLSX 내보내기, 규칙 기반 차트 추천(ChartSpec 스키마 검증 후 Recharts). (ADR 0008)
 - **대시보드·보고서(L)**: 카드 = 저장된 분석의 재실행. 보고서 md/html 은 민감 값 마스킹·이스케이프. (ADR 0009)
-- **세션·레이트리밋·E2E(M)**: `auth_sessions`(jti) 서버 측 폐기, Redis 고정 윈도 레이트리밋, Playwright 3개(LLM 은 결정적 스텁). (ADR 0010)
+- **세션·레이트리밋·E2E(M)**: `auth_sessions`(jti) 서버 측 폐기, Redis 고정 윈도 레이트리밋, Playwright 5개(LLM 은 결정적 스텁). (ADR 0010)
 - **평가(N)**: `app/eval/` 53문항 데이터셋·러너·CLI. 파이프라인 전체를 통과시켜 결과 집합 일치로 채점하고 위험 요청 차단률을 측정한다. 구현 중 검증기의 AND/OR 오거부 버그를 발견·수정했다. (ADR 0011)
 - **비용·인젝션 방어(O)**: 사용자별 UTC 일일 토큰 상한(`llm_calls` 합산), 질문 태그 탈출 무력화. (ADR 0012)
 - **프롬프트 개선(P, 이후)**: 저카디널리티·비민감 컬럼 값 포함(ADR 0013), 오늘 날짜(UTC)·그룹 수 집계 규칙 추가. 실모델 정확도는 `docs/eval/` 참고(단일 실행은 편차가 큼).

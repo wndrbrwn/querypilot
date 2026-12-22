@@ -18,7 +18,7 @@
 | 10 | 2:45 | 기록 | 5번 분석 즐겨찾기 → 대시보드에 추가 → CSV 내보내기 | "분석 기록은 SQL과 함께 저장되고, 대시보드 카드는 저장된 SQL을 다시 검증해 재실행합니다." |
 | 11 | 3:05 | 보고서 | 보고서 만들기 → HTML 내보내기 열기 | "보고서는 민감 컬럼을 마스킹하고 HTML 이스케이프합니다." |
 | 12 | 3:20 | 터미널 | `qp exec backend python -m app.eval run --provider oracle` 결과 / `docs/eval/` 리포트 | "53문항 평가 데이터셋으로 정확도·차단률·지연·비용을 측정합니다. gpt-4o-mini 정확도 85~94%(실행마다 흔들림), 위험 요청 차단률 100%." |
-| 13 | 3:40 | GitHub Actions | 최근 CI 실행(5개 job 초록) | "푸시마다 실제 PostgreSQL 위의 pytest 440개, E2E, 운영 이미지 스모크, Terraform 검증이 돕니다." |
+| 13 | 3:40 | GitHub Actions | 최근 CI 실행(5개 job 초록) | "푸시마다 실제 PostgreSQL 위의 pytest 442개, E2E, 운영 이미지 스모크, Terraform 검증이 돕니다." |
 | 14 | 3:55 | — | 마무리 | "설계 결정 21개는 ADR로, 한계는 각 ADR에 정직하게 적어 두었습니다." |
 
 ## 팁
