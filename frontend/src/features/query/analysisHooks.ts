@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "../../api/client";
 
-const listKey = (ws: string, fav: boolean) => ["workspaces", ws, "analyses", fav] as const;
+export const analysesKey = (ws: string) => ["workspaces", ws, "analyses"] as const;
+const listKey = (ws: string, fav: boolean) => [...analysesKey(ws), fav] as const;
 
 export function useAnalyses(workspaceId: string, favoriteOnly: boolean) {
   return useQuery({
@@ -24,6 +25,6 @@ export function useSetFavorite(workspaceId: string) {
   return useMutation({
     mutationFn: ({ id, value }: { id: string; value: boolean }) =>
       api.setFavorite(workspaceId, id, value),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["workspaces", workspaceId, "analyses"] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: analysesKey(workspaceId) }),
   });
 }
